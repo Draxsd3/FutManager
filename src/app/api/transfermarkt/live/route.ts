@@ -3,6 +3,7 @@ import { correctionFields } from "@/lib/importer/transfermarkt-corrections";
 import { loanFromTransferHistory } from "@/lib/importer/transfermarkt-loans";
 import { createClient } from "@supabase/supabase-js";
 import { liveRequestSchema, normalizeLiveClub } from "@/lib/importer/transfermarkt-live";
+import { allSourceCountryNames } from "@/lib/importer/transfermarkt-regions";
 
 export const runtime = "nodejs";
 export const maxDuration = 60;
@@ -52,7 +53,7 @@ export async function POST(request: Request) {
         return { ...player, ...fields, ...(fields.dateOfBirth ? { age: null } : {}), manualCorrection: { fields: correctionFields(correction), correctedAt } };
       });
     }
-    return reply(normalizeLiveClub(profile, squad, body.club));
+    return reply(normalizeLiveClub(profile, squad, body.club, new Date().toISOString(), { allowedCountries: allSourceCountryNames }));
   } catch (error) {
     console.error("Transfermarkt live collection failed", error);
     return reply({ error: error instanceof Error && !error.name.includes("Zod") ? error.message : "Dados incompletos ou inválidos na fonte. Nada foi aplicado." }, 502);

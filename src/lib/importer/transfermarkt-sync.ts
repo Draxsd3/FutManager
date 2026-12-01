@@ -1,5 +1,6 @@
 import type { EditorDatabase } from "@/lib/game/editor-data";
 import { applyTransfermarktSnapshot, transfermarktSnapshotSchema } from "./transfermarkt";
+import type { ImportRegionId } from "./transfermarkt-regions";
 
 /** Fetch the latest published/approved collection, not an unreviewed live roster. */
 export async function prepareTransfermarktSync(database: EditorDatabase) {
@@ -26,7 +27,7 @@ export async function prepareTransfermarktSync(database: EditorDatabase) {
 }
 
 /** Live, resumable collection. Browser coordinates short same-origin authenticated requests. */
-export async function prepareLiveTransfermarktSync(database: EditorDatabase, userId: string, progress: import("./transfermarkt-live").ImportProgress, signal?: AbortSignal, resume = false) {
+export async function prepareLiveTransfermarktSync(database: EditorDatabase, userId: string, progress: import("./transfermarkt-live").ImportProgress, signal?: AbortSignal, resume = false, region: ImportRegionId = "brazil", enrichment?: { loans?: boolean; honours?: boolean }) {
   const [{ collectNationalSnapshot, COLLECTION_VERSION }, { createBrowserSupabaseClient }, { readTransfermarktCheckpoint, saveTransfermarktCheckpoint }] = await Promise.all([
     import("./transfermarkt-live"), import("@/lib/supabase/client"), import("./database-cache"),
   ]);
@@ -34,7 +35,9 @@ export async function prepareLiveTransfermarktSync(database: EditorDatabase, use
   const corrections = await readTransfermarktCorrections(userId);
   // Rodar is always a fresh full refresh. Only the separate resume action reuses staging.
   if (!resume) await saveTransfermarktCheckpoint(userId, null);
-  const snapshot = await collectNationalSnapshot({ progress, signal, enrichLoans: true, enrichHonours: true,
+  // Histórico e empréstimos multiplicam as consultas; a coleta continental prioriza clubes/elencos.
+  const enrich = region === "brazil";
+  const snapshot = await collectNationalSnapshot({ region, progress, signal, enrichLoans: enrichment?.loans ?? enrich, enrichHonours: enrichment?.honours ?? enrich,
     load: async () => { const checkpoint = await readTransfermarktCheckpoint(userId); return checkpoint?.collectionVersion === COLLECTION_VERSION ? checkpoint : null; },
     save: value => saveTransfermarktCheckpoint(userId, value),
     pause: () => new Promise(resolve => setTimeout(resolve, 1600)),

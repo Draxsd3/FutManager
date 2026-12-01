@@ -1,6 +1,6 @@
 # Importação ao vivo no jogo — 2026
 
-Em **Configurações → Transfermarkt → Rodar importação — Séries A/B/C/D**, a aplicação consulta a instância fornecida pelo usuário: `https://transfermarkt-api-umber.vercel.app` (API 5.0.0). Não exige pesquisas manuais, Docker local, aprovação individual de 156 vínculos nem publicação prévia de snapshot.
+Em **Editor de universo → Dados e importação → Consultar API**, a aplicação consulta a instância fornecida pelo usuário: `https://transfermarkt-api-umber.vercel.app` (API 5.0.0). Não exige pesquisas manuais, Docker local, aprovação individual de 156 vínculos nem publicação prévia de snapshot. O seletor de região permite a coleta brasileira das Séries A/B/C/D (padrão) ou a coleta sul-americana; veja [importação por continente](transfermarkt-south-america.md).
 
 ## Operação
 

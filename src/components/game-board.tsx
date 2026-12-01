@@ -833,14 +833,15 @@ export function GameBoard({ userId, email, onSignOut, initialPage = "menu" }: { 
     return <CompetitionCenter database={database} fixtures={fixtures} club={club} competition={division} activeCompetitionId={centerCompetitionId} roundLabel={competitionRoundLabel} careerCompetitionData={careerCompetitionData} table={centerTable} topScorers={centerTopScorers} topRatings={centerTopRatings} round={competitionRound} date={saves.find(save => save.id === activeSaveId)?.inGameDate ?? "2026-01-11"} onClose={() => setStandingsOpen(false)} />;
   }
 
-  async function synchronizeTransfermarkt(progress: (message: string) => void, signal: AbortSignal, resume = false) {
+  async function synchronizeTransfermarkt(progress: (message: string) => void, signal: AbortSignal, resume = false, region: import("@/lib/importer/transfermarkt-regions").ImportRegionId = "brazil") {
     if (page !== "editor" || careerLoaded || !database || transfermarktSyncRunning.current) throw new Error("Sincronização indisponível. Aguarde e tente novamente.");
     transfermarktSyncRunning.current = true;
     const startedRevision = databaseRevision.current;
     try {
-      const result = await prepareLiveTransfermarktSync(synchronizedCatalog.current ?? database, userId, progress, signal, resume);
+      const result = await prepareLiveTransfermarktSync(synchronizedCatalog.current ?? database, userId, progress, signal, resume, region);
       signal.throwIfAborted();
-      if (!window.confirm(`Coleta concluída: ${result.clubs} clubes das Séries A/B/C/D de 2026 e ${result.players} jogadores. Aplicar ao catálogo para novas carreiras? A carreira atual será preservada. Força, salário e valores BRL são estimativas de simulação; não são dados oficiais do Transfermarkt.`)) throw new Error("Aplicação cancelada. Coleta preservada para retomar; catálogo não alterado.");
+      const scope = region === "south-america" ? "clubes sul-americanos" : "clubes das Séries A/B/C/D";
+      if (!window.confirm(`Coleta concluída: ${result.clubs} ${scope} de 2026 e ${result.players} jogadores. Aplicar ao catálogo para novas carreiras? A carreira atual será preservada. Força, salário e valores BRL são estimativas de simulação; não são dados oficiais do Transfermarkt.`)) throw new Error("Aplicação cancelada. Coleta preservada para retomar; catálogo não alterado.");
       progress("Salvando catálogo completo neste dispositivo e tentando sincronizar com a nuvem…");
       if (startedRevision !== databaseRevision.current) throw new Error("O catálogo mudou durante a sincronização. Tente novamente.");
       ++databaseRevision.current;

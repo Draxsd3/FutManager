@@ -28,10 +28,11 @@ const playerSchema = z.object({
   contractEndsOn: z.iso.date().nullable(),
   marketValueEur: z.number().int().min(0).max(10_000_000_000).nullable(),
 });
-const divisionSchema = z.enum(["Série A", "Série B", "Série C", "Série D"]);
+const divisionSchema = z.enum(["Série A", "Série B", "Série C", "Série D", "Sem divisão nacional"]);
 const clubSchema = z.object({
   honours: z.array(historicalHonourSchema).optional(),
-  competitionId: z.string().optional(), division: divisionSchema.optional(), country: z.literal("Brasil").optional(),
+  competitionId: z.string().optional(), division: divisionSchema.optional(),
+  country: z.string().trim().min(1).max(100).optional(), level: z.number().int().min(1).max(20).optional(),
   state: z.string().min(1).max(100).optional(), shortName: z.string().optional(), colors: z.array(z.string().regex(/^#[a-f\d]{6}$/i)).optional(),
   source: z.string().min(1), id: numericId, name: z.string().trim().min(1).max(250),
   fetchedAt: z.iso.datetime({ offset: true }), updatedAt: z.string().nullable(),
@@ -42,7 +43,7 @@ const clubSchema = z.object({
 });
 export const transfermarktSnapshotSchema = z.object({
   version: z.union([z.literal(1), z.literal(2)]),
-  competitions: z.array(z.object({ id: z.string().regex(/^[A-Za-z0-9]+$/), name: z.string().min(1), division: divisionSchema, seasonId: z.string().min(1) })).optional(),
+  competitions: z.array(z.object({ id: z.string().regex(/^[A-Za-z0-9]+$/), name: z.string().min(1), division: divisionSchema, seasonId: z.string().min(1), country: z.string().trim().min(1).max(100).optional(), level: z.number().int().min(1).max(20).optional() })).optional(),
   generatedAt: z.iso.datetime({ offset: true }).nullable(),
   seasonId: z.string().regex(/^\d{4}$/).nullable(), clubs: z.array(clubSchema).max(2000),
 });
@@ -66,7 +67,8 @@ export function applyTransfermarktSnapshot(
     const registered = catalog.find((club) => club.source === incoming.source);
     const link = links[incoming.source];
     const competition = snapshot.competitions?.find(item => item.id === incoming.competitionId);
-    const fromCompetition = snapshot.version === 2 && competition && competition.division === incoming.division && incoming.country === "Brasil";
+    const incomingCountry = incoming.country ?? "Brasil";
+    const fromCompetition = snapshot.version === 2 && competition && competition.division === incoming.division && (competition.country ?? "Brasil") === incomingCountry;
     if (snapshot.version === 2 ? !fromCompetition : (!registered || !link?.approved || link.transfermarktId !== incoming.id)) {
       throw new Error(`Unapproved Transfermarkt link: ${incoming.source}`);
     }
@@ -93,16 +95,18 @@ export function applyTransfermarktSnapshot(
   const baseClubs = [...workingDatabase.clubs];
   const normalizedClub = (name: string) => normalizeBrazilianClubIdentity(name);
   for (const incoming of updates.values()) {
+    const incomingCountry = incoming.country ?? "Brasil";
     const registered = catalog.find(entry => entry.source === incoming.source || links[entry.source]?.approved && links[entry.source]?.transfermarktId === incoming.id);
     const linked = baseClubs.filter(club => club.transfermarkt?.id === incoming.id);
     const explicitTarget = CANONICAL_TM_CLUB_TARGETS[incoming.id];
+    const sameCountry = (club: EditorClub) => club.country.trim().toLowerCase() === incomingCountry.trim().toLowerCase();
     const registeredMatches = registered
-      ? baseClubs.filter(club => !club.transfermarkt && club.country.toLowerCase() === "brasil" && club.name === registered.name && (!registered.state || !club.state || club.state === registered.state))
+      ? baseClubs.filter(club => !club.transfermarkt && sameCountry(club) && club.name === registered.name && (!registered.state || !club.state || club.state === registered.state))
       : [];
     const explicitMatches = explicitTarget
-      ? baseClubs.filter(club => !club.transfermarkt && club.country.toLowerCase() === "brasil" && club.name === explicitTarget[0] && (!club.state || club.state === explicitTarget[1]))
+      ? baseClubs.filter(club => !club.transfermarkt && sameCountry(club) && club.name === explicitTarget[0] && (!club.state || club.state === explicitTarget[1]))
       : [];
-    const candidates = baseClubs.filter(club => !club.transfermarkt && club.country.toLowerCase() === "brasil" && (!incoming.state || !club.state || incoming.state === club.state));
+    const candidates = baseClubs.filter(club => !club.transfermarkt && sameCountry(club) && (!incoming.state || !club.state || incoming.state === club.state));
     // Prefer an exact source short name (Botafogo-PB) to a generic official name (Botafogo FC).
     const shortMatches = incoming.shortName ? candidates.filter(club => normalizedClub(club.name) === normalizedClub(incoming.shortName!)) : [];
     let matches = linked.length
@@ -122,21 +126,23 @@ export function applyTransfermarktSnapshot(
     if (matches.length > 1) throw new Error(`Clube ambíguo: ${incoming.name}. Confira o vínculo antes de importar.`);
     let club = matches[0];
     if (!club && snapshot.version === 2) {
-      const spec = NEW_2026_SERIE_D_SPECS[incoming.id];
+      const spec = incomingCountry === "Brasil" ? NEW_2026_SERIE_D_SPECS[incoming.id] : undefined;
       club = {
         id: crypto.randomUUID(),
         name: spec?.name ?? incoming.name,
-        shortName: spec?.shortName ?? (incoming.shortName ?? incoming.name).slice(0, 3).toUpperCase(),
+        shortName: spec?.shortName ?? (incomingCountry === "Brasil"
+          ? (incoming.shortName ?? incoming.name).slice(0, 3).toUpperCase()
+          : (incoming.shortName ?? incoming.name).split(/\s+/).filter(word => /^\p{L}/u.test(word)).map(word => word[0]).join("").slice(0, 3).toUpperCase() || "TM"),
         division: incoming.division!,
-        state: incoming.state ?? spec?.state,
-        country: "Brasil",
+        state: incomingCountry === "Brasil" ? incoming.state ?? spec?.state : undefined,
+        country: incomingCountry,
         foundedYear: 0,
         primaryColor: incoming.colors?.[0] ?? spec?.primaryColor ?? "#246e43",
         secondaryColor: incoming.colors?.[1] ?? spec?.secondaryColor ?? "#ffffff",
         stadiumName: incoming.stadiumName ?? "Não informado",
         stadiumCapacity: incoming.stadiumCapacity ?? 0,
         coachName: incoming.coachName ?? "Não informado",
-        level: ({ "Série A": 16, "Série B": 12, "Série C": 8, "Série D": 5 } as const)[incoming.division!],
+        level: incoming.level ?? ({ "Série A": 16, "Série B": 12, "Série C": 8, "Série D": 5 } as const)[incoming.division as "Série A" | "Série B" | "Série C" | "Série D"] ?? 5,
         kitStyle: "lisa",
       } satisfies EditorClub;
       baseClubs.push(club);

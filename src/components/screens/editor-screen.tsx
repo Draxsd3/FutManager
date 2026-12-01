@@ -6,6 +6,7 @@ import { TransfermarktCorrections } from "./transfermarkt-corrections";
 import type { TransfermarktSyncResult } from "./transfermarkt-settings";
 import { prepareNationalSeed } from "@/lib/importer/transfermarkt-seed";
 import { COLLECTION_VERSION } from "@/lib/importer/transfermarkt-live";
+import { importRegions, importRegionIds, type ImportRegionId } from "@/lib/importer/transfermarkt-regions";
 import { saveTransfermarktCheckpoint } from "@/lib/importer/database-cache";
 
 import { useMemo, useState, useEffect, useRef, type CSSProperties } from "react";
@@ -26,8 +27,9 @@ type EditorModal = "club" | "player" | null;
 const positions: PositionCode[] = ["G", "L", "Z", "M", "A"];
 const qualities = ["Armação", "Cabeceio", "Colocação", "Cruzamento", "Desarme", "Finalização", "Marcação", "Passe", "Reflexo", "Resistência", "Velocidade"];
 
-export function EditorScreen({ database, userId, syncLabel, onChange, onBack, onSynchronize }: { userId: string; database: EditorDatabase; syncLabel: string; onSynchronize?: (progress: (message: string) => void, signal: AbortSignal, resume?: boolean) => Promise<TransfermarktSyncResult>; onChange: (database: EditorDatabase) => void | Promise<boolean>; onBack: () => void }) {
+export function EditorScreen({ database, userId, syncLabel, onChange, onBack, onSynchronize }: { userId: string; database: EditorDatabase; syncLabel: string; onSynchronize?: (progress: (message: string) => void, signal: AbortSignal, resume?: boolean, region?: ImportRegionId) => Promise<TransfermarktSyncResult>; onChange: (database: EditorDatabase) => void | Promise<boolean>; onBack: () => void }) {
   const [section, setSection] = useState<"overview" | "clubs" | "data">("overview");
+  const [importRegion, setImportRegion] = useState<ImportRegionId>("brazil");
   const [correctionsOpen, setCorrectionsOpen] = useState(false);
   const [apiBusy, setApiBusy] = useState(false);
   const [fileBusy, setFileBusy] = useState(false);
@@ -81,7 +83,7 @@ export function EditorScreen({ database, userId, syncLabel, onChange, onBack, on
     const controller = new AbortController();
     apiController.current = controller;
     try {
-      const result = await onSynchronize(setApiMessage, controller.signal, resume);
+      const result = await onSynchronize(setApiMessage, controller.signal, resume, importRegion);
       setApiMessage(`${result.clubs} clubes e ${result.players} jogadores atualizados. ${result.cloudPending ? "Salvo neste dispositivo; sincronização com a nuvem pendente." : "Salvo neste dispositivo e na nuvem."}`);
     } catch (error) {
       setApiMessage(controller.signal.aborted ? "Consulta pausada. Clique em Consultar API para continuar." : error instanceof Error ? error.message : "Não foi possível consultar a API. Tente novamente.");
@@ -204,7 +206,11 @@ export function EditorScreen({ database, userId, syncLabel, onChange, onBack, on
     <section hidden={section !== "data"} className={styles.dataPage} aria-label="Dados e importação">
       <div className={styles.dataIntro}><div><p className={styles.eyebrow}>CENTRAL DE DADOS</p><h2>Atualize seu universo</h2><p>Escolha uma das três ações. As alterações serão usadas em novas carreiras.</p></div></div>
       <div className={styles.dataCards}>
-        <article className={styles.dataCard}><h3>Consultar API</h3><p>Busca dados atuais do Transfermarkt. Pode levar horas; você poderá confirmar antes de aplicar. Se houver uma coleta preparada ou pausada, ela será retomada.</p><button className={styles.outlineButton} disabled={!onSynchronize || apiBusy || fileBusy} onClick={() => void consultApi()}>Consultar API</button>{apiBusy && <button className={styles.outlineButton} onClick={() => apiController.current?.abort()}>Pausar consulta</button>}<button className={styles.outlineButton} disabled={!onSynchronize || apiBusy || fileBusy} onClick={() => { if (window.confirm("Iniciar uma coleta completa nova? O progresso da coleta anterior será descartado. Carreiras existentes não serão alteradas.")) void consultApi(false); }}>Nova coleta completa</button><button className={styles.outlineButton} disabled={apiBusy || fileBusy} onClick={() => setCorrectionsOpen(true)}>Correções manuais</button>{!onSynchronize && <p>Consulta indisponível nesta tela.</p>}</article>
+        <article className={styles.dataCard}><h3>Consultar API</h3>
+          <label className={styles.regionPicker}>Região da coleta<select aria-label="Região da coleta" value={importRegion} disabled={apiBusy || fileBusy} onChange={event => setImportRegion(event.target.value as ImportRegionId)}>{importRegionIds.map(id => <option key={id} value={id}>{importRegions[id].label}</option>)}</select></label>
+          <p>Busca dados atuais do Transfermarkt na região escolhida. {importRegions[importRegion].description} Você poderá confirmar antes de aplicar; se houver uma coleta pausada desta mesma região, ela será retomada. Na América do Sul, histórico de títulos e empréstimos não são consultados nesta etapa.</p>
+          <button className={styles.outlineButton} disabled={!onSynchronize || apiBusy || fileBusy} onClick={() => void consultApi()}>Consultar API</button>{apiBusy && <button className={styles.outlineButton} onClick={() => apiController.current?.abort()}>Pausar consulta</button>}<button className={styles.outlineButton} disabled={!onSynchronize || apiBusy || fileBusy} onClick={() => { if (window.confirm(`Iniciar uma coleta completa nova em ${importRegions[importRegion].label}? O progresso da coleta anterior será descartado. Carreiras existentes não serão alteradas.`)) void consultApi(false); }}>Nova coleta completa</button><button className={styles.outlineButton} disabled={apiBusy || fileBusy} onClick={() => setCorrectionsOpen(true)}>Correções manuais</button>{!onSynchronize && <p>Consulta indisponível nesta tela.</p>}
+        </article>
         <article className={styles.dataCard}><h3>Importar JSON</h3><p>Selecione um JSON compatível. O arquivo será preparado; depois clique em Consultar API para completar os dados antes de aplicar.</p><input ref={fileInput} className={styles.fileInput} tabIndex={-1} type="file" accept=".json,application/json" aria-label="Selecionar JSON do Transfermarkt" disabled={fileBusy || apiBusy} onChange={event => void importJson(event.target.files?.[0])} /><button className={styles.outlineButton} disabled={fileBusy || apiBusy} onClick={() => fileInput.current?.click()}>Importar JSON</button></article>
         <article className={styles.dataCard}><h3>Atualizar</h3><p>Aplica a coleta já recebida de 04/11/2026: 156 clubes e 4.208 jogadores. Não usa o JSON selecionado acima.</p><button className={styles.primaryButton} disabled={fileBusy || apiBusy} onClick={() => void applyReceivedCollection()}>{fileBusy ? "Atualizando e sincronizando…" : "Atualizar"}</button></article>
       </div>

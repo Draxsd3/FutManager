@@ -211,6 +211,7 @@ export function reconcileEditorDatabase(database: EditorDatabase): {
           !claimedCanonicalIds.has(candidate.id) &&
           !candidate.transfermarkt &&
           Boolean(clubCrestAsset(candidate.name)) &&
+          candidate.country.trim().toLowerCase() === club.country.trim().toLowerCase() &&
           (candidate.division === club.division || candidate.division === "Sem divisão nacional") &&
           (!club.state || !candidate.state || candidate.state === club.state) &&
           normalizeBrazilianClubIdentity(candidate.name) === normName,

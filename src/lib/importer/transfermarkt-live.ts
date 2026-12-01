@@ -5,19 +5,16 @@ import { loanContractSchema } from "@/lib/game/loans";
 import { z } from "zod";
 import { trustedPlayerPhoto } from "@/lib/game/source-player-photo";
 import { transfermarktSnapshotSchema, type TransfermarktSnapshot } from "./transfermarkt";
+import { allCompetitionIds, importRegions, type ImportRegionId } from "./transfermarkt-regions";
 
-export const COLLECTION_VERSION = 2;
-export const nationalCompetitions = [
-  { id: "BRA1", division: "Série A", expected: 20 },
-  { id: "BRA2", division: "Série B", expected: 20 },
-  { id: "BRA3", division: "Série C", expected: 20 },
-  { id: "BRA4", division: "Série D", expected: 96 },
-] as const;
+export const COLLECTION_VERSION = 3;
+/** Compatibilidade com consumidores e testes que ainda usam a lista brasileira. */
+export const nationalCompetitions = importRegions.brazil.competitions.map(({ id, division, expected }) => ({ id, division, expected }));
 export const liveRequestSchema = z.discriminatedUnion("action", [
   z.object({ action: z.literal("honours"), club: z.string().regex(/^[1-9]\d{0,9}$/) }),
   z.object({ action: z.literal("loans"), player: z.string().regex(/^[1-9]\d{0,9}$/) }),
-  z.object({ action: z.literal("seasons"), competition: z.enum(["BRA1", "BRA2", "BRA3", "BRA4"]) }),
-  z.object({ action: z.literal("members"), competition: z.enum(["BRA1", "BRA2", "BRA3", "BRA4"]), season: z.string().regex(/^\d{4}$/) }),
+  z.object({ action: z.literal("seasons"), competition: z.enum(allCompetitionIds) }),
+  z.object({ action: z.literal("members"), competition: z.enum(allCompetitionIds), season: z.string().regex(/^\d{4}$/) }),
   z.object({ action: z.literal("club"), club: z.string().regex(/^[1-9]\d{0,9}$/), season: z.string().regex(/^\d{4}$/), corrections: z.array(manualCorrectionSchema).max(200).optional() }),
 ]);
 export type LiveRequest = z.infer<typeof liveRequestSchema>;
@@ -102,12 +99,14 @@ export function normalizeLivePlayer(input: unknown, clubName: string, collectedA
     contractEndsOn: player.contract ?? null, marketValueEur: player.marketValue ?? null };
 }
 
-export function normalizeLiveClub(profileInput: unknown, squadInput: unknown, clubId: string, collectedAt = new Date().toISOString(), options: { allowIncompleteRosters?: boolean } = {}) {
+export function normalizeLiveClub(profileInput: unknown, squadInput: unknown, clubId: string, collectedAt = new Date().toISOString(), options: { allowIncompleteRosters?: boolean; allowedCountries?: readonly string[] } = {}) {
   const profile = profileSchema.parse(profileInput);
   const squad = z.object({ id: z.string(), updatedAt: z.string().nullable().optional(), players: z.array(rawPlayerSchema).max(200) }).parse(squadInput);
   if (!options.allowIncompleteRosters && squad.players.length < 11) throw new Error("Elenco com menos de 11 jogadores.");
   if (profile.id !== clubId || squad.id !== clubId) throw new Error("A fonte retornou outro clube.");
-  if (![profile.league?.countryName, profile.stadium?.countryName, profile.addressLine3].some(country => country === "Brazil" || country === "Brasil")) throw new Error(`${profile.name}: país brasileiro não confirmado.`);
+  const allowed = options.allowedCountries ?? ["Brazil", "Brasil"];
+  const observed = [profile.league?.countryName, profile.stadium?.countryName, profile.addressLine3].filter((country): country is string => typeof country === "string" && country.trim().length > 0);
+  if (!observed.some(country => allowed.some(expected => country.trim().localeCompare(expected, undefined, { sensitivity: "base" }) === 0))) throw new Error(options.allowedCountries ? `${profile.name}: país da fonte não está no manifesto da coleta.` : `${profile.name}: país brasileiro não confirmado.`);
   const players = squad.players.map(player => normalizeLivePlayer(player, profile.name, collectedAt));
   const states: Record<string, string> = { AC: "Acre", AL: "Alagoas", AP: "Amapá", AM: "Amazonas", BA: "Bahia", CE: "Ceará", DF: "Distrito Federal", ES: "Espírito Santo", GO: "Goiás", MA: "Maranhão", MT: "Mato Grosso", MS: "Mato Grosso do Sul", MG: "Minas Gerais", PA: "Pará", PB: "Paraíba", PR: "Paraná", PE: "Pernambuco", PI: "Piauí", RJ: "Rio de Janeiro", RN: "Rio Grande do Norte", RS: "Rio Grande do Sul", RO: "Rondônia", RR: "Roraima", SC: "Santa Catarina", SP: "São Paulo", SE: "Sergipe", TO: "Tocantins" };
   // Only match explicit "-UF" or "(UF)" tags; bare trailing words like "Ceará SC" mean Sporting Club, not Santa Catarina.
@@ -133,8 +132,9 @@ export function normalizeLiveClub(profileInput: unknown, squadInput: unknown, cl
 
 export type ImportProgress = (message: string) => void;
 export type LiveCollectionIssue = { clubId: string; clubName: string; message: string };
-export type LiveCheckpoint = { stagedAt?: string; collectionVersion?: number; loanChecks?: string[]; snapshot: TransfermarktSnapshot; members: { id: string; name: string; competitionId: string; expectedPlayerIds?: string[] }[]; issues?: LiveCollectionIssue[]; seedId?: string };
+export type LiveCheckpoint = { stagedAt?: string; collectionVersion?: number; region?: ImportRegionId; loanChecks?: string[]; snapshot: TransfermarktSnapshot; members: { id: string; name: string; competitionId: string; expectedPlayerIds?: string[] }[]; issues?: LiveCollectionIssue[]; seedId?: string };
 export type LiveOptions = {
+  region?: ImportRegionId;
   enrichLoans?: boolean;
   enrichHonours?: boolean;
   request: (body: LiveRequest, signal?: AbortSignal) => Promise<unknown>;
@@ -145,6 +145,9 @@ export type LiveOptions = {
 };
 /** Short, sequential requests. A failed club never publishes a partial catalog. */
 export async function collectNationalSnapshot(options: LiveOptions) {
+  const region = options.region ?? "brazil";
+  const manifest = importRegions[region];
+  const manifestTotal = manifest.competitions.reduce((sum, competition) => sum + competition.expected, 0);
   const progress = options.progress ?? (() => undefined);
   const request = async (body: LiveRequest) => {
     options.signal?.throwIfAborted();
@@ -153,19 +156,24 @@ export async function collectNationalSnapshot(options: LiveOptions) {
     return options.request(body, options.signal);
   };
   let checkpoint = await options.load?.() ?? null;
-  // Checkpoints are per-account and only reusable for a day, with a complete, validated manifest.
+  const countLabel = () => manifest.strictMemberCounts ? `${checkpoint?.snapshot.clubs.length ?? 0}/${manifestTotal}` : `${checkpoint?.snapshot.clubs.length ?? 0}`;
+  // Checkpoints are per-account, per-region and only reusable for a day, with a complete, validated manifest.
   if (checkpoint) {
     try {
       checkpoint.snapshot = transfermarktSnapshotSchema.parse(checkpoint.snapshot);
-      if (checkpoint.snapshot.version !== 2 || checkpoint.snapshot.seasonId !== "2026" ||
+      const uniqueMembers = new Set(checkpoint.members.map(member => member.id));
+      const knownCompetitions = checkpoint.members.every(member => manifest.competitions.some(competition => competition.id === member.competitionId));
+      const completeManifest = manifest.competitions.every(competition => checkpoint!.snapshot.competitions?.some(item => item.id === competition.id && item.division === competition.division && (item.country ?? "Brasil") === competition.country));
+      const exactCounts = !manifest.strictMemberCounts || manifest.competitions.every(competition => checkpoint!.members.filter(member => member.competitionId === competition.id).length === competition.expected && checkpoint!.snapshot.competitions?.filter(item => item.id === competition.id && item.division === competition.division).length === 1);
+      const exactTotal = !manifest.strictMemberCounts || checkpoint.members.length === 156;
+      if ((checkpoint.region ?? "brazil") !== region || checkpoint.snapshot.version !== 2 || checkpoint.snapshot.seasonId !== "2026" ||
         !checkpoint.snapshot.generatedAt || (!Number.isFinite(Date.parse(checkpoint.stagedAt ?? checkpoint.snapshot.generatedAt)) || Date.now() - Date.parse(checkpoint.stagedAt ?? checkpoint.snapshot.generatedAt) > 86_400_000) ||
-        checkpoint.members.length !== 156 || new Set(checkpoint.members.map(member => member.id)).size !== 156 ||
-        !nationalCompetitions.every(c => checkpoint!.members.filter(member => member.competitionId === c.id).length === c.expected && checkpoint!.snapshot.competitions?.filter(comp => comp.id === c.id && comp.division === c.division).length === 1) ||
+        !checkpoint.members.length || uniqueMembers.size !== checkpoint.members.length || !knownCompetitions || !completeManifest || !exactCounts || !exactTotal ||
         new Set(checkpoint.snapshot.clubs.map(club => club.id)).size !== checkpoint.snapshot.clubs.length ||
         checkpoint.snapshot.clubs.some(club => !checkpoint!.members.some(member => member.id === club.id && member.competitionId === club.competitionId))) checkpoint = null;
     } catch { checkpoint = null; }
   }
-  if (options.seed) {
+  if (options.seed && region === "brazil") {
     options.signal?.throwIfAborted();
     const seed = await options.seed();
     if (!checkpoint) checkpoint = seed;
@@ -184,21 +192,31 @@ export async function collectNationalSnapshot(options: LiveOptions) {
       checkpoint.loanChecks = [...verifiedLoans.keys()];
     }
     await options.save?.(checkpoint);
-    progress(`Arquivo brasileiro 2026 aproveitado: ${checkpoint.snapshot.clubs.length}/156 clubes válidos; consultando somente os pendentes…`);
+    progress(`Arquivo brasileiro 2026 aproveitado: ${countLabel()} clubes válidos; consultando somente os pendentes…`);
   }
   if (!checkpoint) {
-    checkpoint = { collectionVersion: COLLECTION_VERSION, snapshot: { version: 2, seasonId: "2026", generatedAt: new Date().toISOString(), competitions: [], clubs: [] }, members: [] };
-    for (const competition of nationalCompetitions) {
-      progress(`Verificando ${competition.division} — temporada 2026…`);
+    checkpoint = { collectionVersion: COLLECTION_VERSION, region, snapshot: { version: 2, seasonId: "2026", generatedAt: new Date().toISOString(), competitions: [], clubs: [] }, members: [] };
+    const seen = new Set<string>();
+    for (const competition of manifest.competitions) {
+      progress(`Verificando ${competition.name} — temporada 2026…`);
       const season = resolveSeason(await request({ action: "seasons", competition: competition.id }), competition.id);
       const members = membersSchema.parse(await request({ action: "members", competition: competition.id, season: season.seasonId }));
-      if (members.id !== competition.id || members.seasonId !== season.seasonId || members.clubs.length !== competition.expected || new Set(members.clubs.map(club => club.id)).size !== competition.expected) {
-        throw new Error(`${competition.division}: esperados ${competition.expected} clubes; fonte retornou ${members.clubs.length}. Nada foi aplicado.`);
+      const uniqueMembers = new Set(members.clubs.map(club => club.id));
+      if (members.id !== competition.id || members.seasonId !== season.seasonId || uniqueMembers.size !== members.clubs.length) {
+        throw new Error(`${competition.name}: lista de participantes inválida. Nada foi aplicado.`);
       }
-      checkpoint.snapshot.competitions!.push({ ...season, division: competition.division });
-      checkpoint.members.push(...members.clubs.map(club => ({ ...club, competitionId: competition.id })));
+      if (manifest.strictMemberCounts && (members.clubs.length !== competition.expected || uniqueMembers.size !== competition.expected)) {
+        throw new Error(`${competition.name}: esperados ${competition.expected} clubes; fonte retornou ${members.clubs.length}. Nada foi aplicado.`);
+      }
+      if (!members.clubs.length) throw new Error(`${competition.name}: lista de participantes vazia. Nada foi aplicado.`);
+      checkpoint.snapshot.competitions!.push({ ...season, division: competition.division, country: competition.country, level: competition.level });
+      for (const club of members.clubs) {
+        if (seen.has(club.id)) continue;
+        seen.add(club.id);
+        checkpoint.members.push({ ...club, competitionId: competition.id });
+      }
     }
-    if (new Set(checkpoint.members.map(member => member.id)).size !== 156) throw new Error("Clube duplicado entre divisões. Nada foi aplicado.");
+    if (!checkpoint.members.length) throw new Error("Nenhum participante encontrado nas competições do manifesto. Nada foi aplicado.");
     await options.save?.(checkpoint);
   }
   // Rebuild the pending list on every run; older checkpoints need no migration.
@@ -211,20 +229,20 @@ export async function collectNationalSnapshot(options: LiveOptions) {
     options.signal?.throwIfAborted();
     const competition = checkpoint!.snapshot.competitions!.find(c => c.id === member.competitionId);
     if (!competition) throw new Error("Manifesto de competições inválido. Reinicie a coleta.");
-    progress(`${checkpoint!.snapshot.clubs.length}/156 clubes válidos · ${issues.size} pendência(s) — ${finalAttempt ? "Revisão final" : competition.division}: ${member.name}…`);
+    progress(`${countLabel()} clubes válidos · ${issues.size} pendência(s) — ${finalAttempt ? "Revisão final" : competition.name}: ${member.name}…`);
     try {
       const club = transfermarktSnapshotSchema.shape.clubs.element.parse(await request({ action: "club", club: member.id, season: competition.seasonId }));
       options.signal?.throwIfAborted();
       if (club.id !== member.id) throw new Error("Identidade do clube divergente.");
       if (member.expectedPlayerIds?.some(id => !club.players.some(player => player.id === id))) throw new Error("O elenco retornado não contém todos os jogadores do arquivo; revisão necessária.");
-      checkpoint!.snapshot.clubs.push({ ...club, competitionId: competition.id, division: competition.division, country: "Brasil" });
+      checkpoint!.snapshot.clubs.push({ ...club, competitionId: competition.id, division: competition.division, country: competition.country ?? "Brasil", level: competition.level ?? 5 });
       issues.delete(member.id);
     } catch (error) {
       // A pause is not a source-data problem and must stop immediately.
       options.signal?.throwIfAborted();
       issues.set(member.id, { clubId: member.id, clubName: member.name,
         message: (error instanceof Error ? error.message : "Consulta falhou.").slice(0, 1000) });
-      progress(`${checkpoint!.snapshot.clubs.length}/156 clubes válidos · ${issues.size} pendência(s). ${member.name} separado para revisão; continuando a coleta…`);
+      progress(`${countLabel()} clubes válidos · ${issues.size} pendência(s). ${member.name} separado para revisão; continuando a coleta…`);
     }
     // Storage failure is fatal, not another club issue: never pretend progress was saved.
     await saveProgress();
@@ -272,8 +290,8 @@ export async function collectNationalSnapshot(options: LiveOptions) {
   if (loanIssues.length) throw new Error(`Contratos ainda não confirmados (${loanIssues.length}); ${issues.size} clube(s) com pendências de elenco. O progresso foi salvo; use Retomar coleta para tentar somente os pendentes. Nada foi aplicado.\n${loanIssues.slice(0, 20).join("\n")}`);
   if (issues.size) {
     const details = [...issues.values()].map(issue => `• ${issue.clubName}: ${issue.message}`).join("\n");
-    throw new Error(`Coleta concluída com pendências: ${checkpoint.snapshot.clubs.length}/156 clubes válidos, ${issues.size} clube(s) pendente(s). Os clubes válidos foram salvos para retomar, mas o catálogo ainda não foi alterado.\n${details}\nUse Retomar coleta para tentar somente os clubes pendentes após corrigir os dados na fonte.`);
+    throw new Error(`Coleta concluída com pendências: ${countLabel()} clubes válidos, ${issues.size} clube(s) pendente(s). Os clubes válidos foram salvos para retomar, mas o catálogo ainda não foi alterado.\n${details}\nUse Retomar coleta para tentar somente os clubes pendentes após corrigir os dados na fonte.`);
   }
-  progress("156/156 clubes coletados. Validando identidades e elencos completos…");
+  progress(`${countLabel()} clubes coletados. Validando identidades e elencos completos…`);
   return transfermarktSnapshotSchema.parse(checkpoint.snapshot);
 }

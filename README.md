@@ -303,6 +303,10 @@ Coletor, vínculos dos clubes cadastrados, validações e integração do snapsh
 `npm run transfermarkt:sync` (simulação por padrão) e `npm run transfermarkt:test`.
 O modo por competição (`transfermarkt:competitions` / `transfermarkt:competition-sync`) cria clubes ausentes e importa elencos completos. O modo legado usa vínculos aprovados. Nenhum modo altera saves em andamento.
 
+### Coleta por continente
+
+Em **Editor de universo → Dados e importação**, o seletor **Região da coleta** oferece Brasil (Séries A/B/C/D, padrão) e **América do Sul** (clubes das 10 federações da CONMEBOL em 2026). A coleta sul-americana usa os mesmos IDs da API, deduplica clubes presentes em mais de uma competição e grava país/nível do manifesto; títulos e empréstimos não são consultados nesse modo. Detalhes, IDs verificados e limites: [docs/transfermarkt-south-america.md](docs/transfermarkt-south-america.md).
+
 ## Especificação e evolução do motor
 
 O diagnóstico da etapa 1, a especificação original dividida por setor e o plano incremental estão em [docs/motor/README.md](docs/motor/README.md). O índice distingue recursos existentes, lacunas e propostas futuras; a documentação não ativa uma integração de IA nem muda as regras em execução.

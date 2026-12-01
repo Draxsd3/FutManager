@@ -63,7 +63,7 @@ it("prepares an uploaded Transfermarkt JSON without changing the active catalog"
   Object.defineProperty(file, "text", { value: async () => JSON.stringify(source) });
   fireEvent.change(screen.getByLabelText("Selecionar JSON do Transfermarkt"), { target: { files: [file] } });
   await waitFor(() => expect(save).toHaveBeenCalledOnce());
-  expect(save).toHaveBeenCalledWith("alice", expect.objectContaining({ collectionVersion: 2, members: expect.arrayContaining([expect.any(Object)]) }));
+  expect(save).toHaveBeenCalledWith("alice", expect.objectContaining({ collectionVersion: 3, members: expect.arrayContaining([expect.any(Object)]) }));
   expect(screen.getByText(/74 clubes válidos e 82 com pendências/)).toBeTruthy();
   expect(change).not.toHaveBeenCalled();
   vi.restoreAllMocks();
@@ -100,9 +100,19 @@ it("shows only the three clear actions and applies the received collection after
   await waitFor(() => expect(change).toHaveBeenCalledWith(updated));
   expect(await screen.findByText(/4208 jogadores atualizados e sincronizados/)).toBeTruthy();
   fireEvent.click(screen.getByRole("button", { name: "Consultar API" }));
-  await waitFor(() => expect(synchronize).toHaveBeenCalledWith(expect.any(Function), expect.any(AbortSignal), true));
+  await waitFor(() => expect(synchronize).toHaveBeenCalledWith(expect.any(Function), expect.any(AbortSignal), true, "brazil"));
   expect(await screen.findByText(/156 clubes e 4208 jogadores atualizados\. Salvo/)).toBeTruthy();
   vi.restoreAllMocks();
+});
+
+it("sends the selected continent to the API collector", async () => {
+  const synchronize = vi.fn().mockResolvedValue({ clubs: 700, players: 18000, collectedAt: "2026-11-30T00:00:00Z", cloudPending: false });
+  render(<EditorScreen userId="alice" database={createDefaultDatabase()} syncLabel="Salvo" onChange={vi.fn()} onBack={vi.fn()} onSynchronize={synchronize} />);
+  fireEvent.click(screen.getByRole("button", { name: "Dados e importação" }));
+  fireEvent.change(screen.getByLabelText("Região da coleta"), { target: { value: "south-america" } });
+  expect(screen.getByText(/Na América do Sul, histórico de títulos/)).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", { name: "Consultar API" }));
+  await waitFor(() => expect(synchronize).toHaveBeenCalledWith(expect.any(Function), expect.any(AbortSignal), true, "south-america"));
 });
 
 it("keeps an API failure visible and allows a retry without changing the catalog", async () => {
