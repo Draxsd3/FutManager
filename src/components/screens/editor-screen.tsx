@@ -27,7 +27,7 @@ type EditorModal = "club" | "player" | null;
 const positions: PositionCode[] = ["G", "L", "Z", "M", "A"];
 const qualities = ["Armação", "Cabeceio", "Colocação", "Cruzamento", "Desarme", "Finalização", "Marcação", "Passe", "Reflexo", "Resistência", "Velocidade"];
 
-export function EditorScreen({ database, userId, syncLabel, onChange, onBack, onSynchronize, onPullCloud }: { userId: string; database: EditorDatabase; syncLabel: string; onSynchronize?: (progress: (message: string) => void, signal: AbortSignal, resume?: boolean, region?: ImportRegionId) => Promise<TransfermarktSyncResult>; onChange: (database: EditorDatabase) => void | Promise<boolean>; onPullCloud?: () => Promise<{ clubs: number; players: number }>; onBack: () => void }) {
+export function EditorScreen({ database, userId, syncLabel, onChange, onBack, onSynchronize }: { userId: string; database: EditorDatabase; syncLabel: string; onSynchronize?: (progress: (message: string) => void, signal: AbortSignal, resume?: boolean, region?: ImportRegionId) => Promise<TransfermarktSyncResult>; onChange: (database: EditorDatabase) => void | Promise<boolean>; onBack: () => void }) {
   const [section, setSection] = useState<"overview" | "clubs" | "data">("overview");
   const [importRegion, setImportRegion] = useState<ImportRegionId>("brazil");
   const [correctionsOpen, setCorrectionsOpen] = useState(false);
@@ -100,16 +100,7 @@ export function EditorScreen({ database, userId, syncLabel, onChange, onBack, on
       setApiMessage(error instanceof Error ? error.message : "Não foi possível sincronizar com a nuvem.");
     } finally { setCloudBusy(false); }
   }
-  async function pullCatalogFromCloud() {
-    if (!onPullCloud || cloudBusy) return;
-    setCloudBusy(true); setApiMessage("Baixando catálogo da nuvem para este dispositivo…");
-    try {
-      const result = await onPullCloud();
-      setApiMessage(`${result.clubs} clubes e ${result.players} jogadores baixados da nuvem para este dispositivo.`);
-    } catch (error) {
-      setApiMessage(error instanceof Error ? error.message : "Não foi possível baixar da nuvem.");
-    } finally { setCloudBusy(false); }
-  }
+  // Download da nuvem acontece automaticamente na abertura do app (hidratação).
   function exportCatalog() {
     const blob = new Blob([JSON.stringify(database, null, 2)], { type: "application/json" });
     const url = URL.createObjectURL(blob);
@@ -240,7 +231,7 @@ export function EditorScreen({ database, userId, syncLabel, onChange, onBack, on
           <p>Busca dados atuais do Transfermarkt na região escolhida. {importRegions[importRegion].description} Você poderá confirmar antes de aplicar; se houver uma coleta pausada desta mesma região, ela será retomada. Na América do Sul, histórico de títulos e empréstimos não são consultados nesta etapa.</p>
           <button className={styles.outlineButton} disabled={!onSynchronize || apiBusy || fileBusy} onClick={() => void consultApi()}>Consultar API</button>{apiBusy && <button className={styles.outlineButton} onClick={() => apiController.current?.abort()}>Pausar consulta</button>}<button className={styles.outlineButton} disabled={!onSynchronize || apiBusy || fileBusy} onClick={() => { if (window.confirm(`Iniciar uma coleta completa nova em ${importRegions[importRegion].label}? O progresso da coleta anterior será descartado. Carreiras existentes não serão alteradas.`)) void consultApi(false); }}>Nova coleta completa</button><button className={styles.outlineButton} disabled={apiBusy || fileBusy} onClick={() => setCorrectionsOpen(true)}>Correções manuais</button>
 <button className={styles.outlineButton} disabled={apiBusy || fileBusy || cloudBusy || !onChange} onClick={() => void syncCatalogToCloud()}>{cloudBusy ? "Enviando…" : "Enviar catálogo para a nuvem"}</button>
-<button className={styles.outlineButton} disabled={apiBusy || fileBusy || cloudBusy || !onPullCloud} onClick={() => void pullCatalogFromCloud()}>Baixar catálogo da nuvem</button>
+
 <button className={styles.outlineButton} disabled={fileBusy} onClick={exportCatalog}>Exportar catálogo (JSON)</button>
 {!onSynchronize && <p>Consulta indisponível nesta tela.</p>}
         </article>
