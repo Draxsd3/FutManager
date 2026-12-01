@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 
 /** Editable BRL amount with pt-BR grouping. The stored value stays a plain number. */
 export function BrlInput({
@@ -20,12 +20,9 @@ export function BrlInput({
 }) {
   const format = (amount: number) =>
     Number.isFinite(amount) ? Math.round(amount).toLocaleString("pt-BR") : "";
-  const [text, setText] = useState(() => format(value));
+  const [text, setText] = useState(() => String(Math.round(value)));
   const [editing, setEditing] = useState(false);
-
-  useEffect(() => {
-    if (!editing) setText(format(value));
-  }, [value, editing]);
+  const formatted = format(value);
 
   return (
     <input
@@ -34,7 +31,7 @@ export function BrlInput({
       type="text"
       inputMode="numeric"
       aria-label={ariaLabel}
-      value={editing ? text : `R$ ${text}`}
+      value={editing ? text : `R$ ${formatted}`}
       onFocus={() => {
         setEditing(true);
         setText(Number.isFinite(value) ? String(Math.round(value)) : "");
