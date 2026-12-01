@@ -35,6 +35,26 @@ describe("editor database", () => {
     expect(outfield.every((player) => player.secondaryPosition)).toBe(true);
   });
 
+  it("disambiguates same-named clubs from different countries", () => {
+    const database = createDefaultDatabase();
+    const [first, second] = database.clubs;
+    second.name = first.name;
+    second.country = "Equador";
+    const upgraded = upgradeEditorDatabase(database);
+    const names = upgraded.clubs.map((club) => club.name);
+    expect(new Set(names).size).toBe(names.length);
+    expect(names).toContain(`${first.name} (Equador)`);
+  });
+
+  it("repairs short names that the database would reject", () => {
+    const database = createDefaultDatabase();
+    database.clubs[0].shortName = "T";
+    const upgraded = upgradeEditorDatabase(database);
+    const repaired = upgraded.clubs[0].shortName;
+    expect(repaired.length).toBeGreaterThanOrEqual(2);
+    expect(repaired.length).toBeLessThanOrEqual(8);
+  });
+
   it("guards oversized catalogs without limiting complete real squads to 35", () => {
     const database = createDefaultDatabase();
     const clubId = database.clubs[0].id;

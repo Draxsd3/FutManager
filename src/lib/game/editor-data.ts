@@ -200,11 +200,38 @@ export function createDefaultDatabase(): EditorDatabase {
   return { clubs: editorClubs, players: editorPlayers };
 }
 
+/** O banco exige short_name entre 2 e 8 caracteres; clubes de uma palavra podem chegar só com a inicial. */
+export function repairClubShortName(name: string, shortName?: string) {
+  const value = (shortName ?? "").trim();
+  if (value.length >= 2 && value.length <= 8) return value;
+  const initials = name.split(/\s+/).filter(word => /^\p{L}/u.test(word)).map(word => word[0]).join("").slice(0, 3).toUpperCase();
+  if (initials.length >= 2) return initials;
+  const letters = name.normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-zA-Z0-9]/g, "").slice(0, 3).toUpperCase();
+  return (letters || "TM").padEnd(2, "M");
+}
+
+/** O banco guarda nome único por conta; clubes homônimos de países diferentes recebem o país no nome. */
+export function disambiguateClubNames(clubs: EditorClub[]): EditorClub[] {
+  const taken = new Set<string>();
+  return clubs.map((club) => {
+    const base = club.name.trim();
+    let name = base;
+    if (taken.has(name.toLowerCase())) {
+      const suffix = club.country?.trim() || club.shortName?.trim() || "clube";
+      name = `${base} (${suffix})`;
+      for (let attempt = 2; taken.has(name.toLowerCase()); attempt++) name = `${base} (${suffix} ${attempt})`;
+    }
+    taken.add(name.toLowerCase());
+    return name === club.name ? club : { ...club, name };
+  });
+}
+
 export function upgradeEditorDatabase(rawDatabase: EditorDatabase): EditorDatabase {
   const { database } = reconcileEditorDatabase(rawDatabase);
   const legacyMarketData = !database.players.some((player) => player.marketStatus !== undefined);
-  const clubsData = database.clubs.map((club, index) => ({
+  const clubsData = disambiguateClubNames(database.clubs).map((club, index) => ({
     ...club,
+    shortName: repairClubShortName(club.name, club.shortName),
     country: club.country ?? "Brasil",
     state: club.state ?? clubStates[club.name],
     level: club.level ?? Math.max(1, 16 - Object.keys(clubs).indexOf(club.division) * 3 - (index % 4)),

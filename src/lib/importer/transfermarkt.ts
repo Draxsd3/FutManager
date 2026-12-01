@@ -152,12 +152,17 @@ export function applyTransfermarktSnapshot(
     let club = matches[0];
     if (!club && snapshot.version === 2) {
       const spec = incomingCountry === "Brasil" ? NEW_2026_SERIE_D_SPECS[incoming.id] : undefined;
+      // O banco exige short_name entre 2 e 8 caracteres; clubes de uma palavra geram só a inicial.
+      const foreignInitials = (incoming.shortName ?? incoming.name).split(/\s+/).filter(word => /^\p{L}/u.test(word)).map(word => word[0]).join("").slice(0, 3).toUpperCase();
+      const foreignShortName = foreignInitials.length >= 2
+        ? foreignInitials
+        : (normalizeName(incoming.name).replace(/[^a-z0-9]/g, "").slice(0, 3).toUpperCase() || "TM").padEnd(2, "M");
       club = {
         id: crypto.randomUUID(),
         name: spec?.name ?? incoming.name,
         shortName: spec?.shortName ?? (incomingCountry === "Brasil"
           ? (incoming.shortName ?? incoming.name).slice(0, 3).toUpperCase()
-          : (incoming.shortName ?? incoming.name).split(/\s+/).filter(word => /^\p{L}/u.test(word)).map(word => word[0]).join("").slice(0, 3).toUpperCase() || "TM"),
+          : foreignShortName),
         division: incoming.division!,
         state: incomingCountry === "Brasil" ? incoming.state ?? spec?.state : undefined,
         country: incomingCountry,

@@ -60,6 +60,21 @@ manifesto. Nenhum ID foi acrescentado sem consulta real ao serviço.
    o calendário seguem brasileiros; criar ligas jogáveis por país é etapa
    posterior e não é afirmado aqui.
 
+## Resultado da coleta real (01/12/2026)
+
+- 374 clubes e 10.597 jogadores aplicados ao catálogo, somados aos clubes
+  brasileiros já existentes.
+- 47 clubes ficaram de fora por não terem 11 jogadores na fonte; são
+  majoritariamente amadores da Copa Ecuador, sem elenco publicado. Eles ficam
+  registrados no checkpoint (`skipped`) em vez de bloquear a coleta inteira.
+- Jogadores sem posição/idade em clubes estrangeiros são omitidos do elenco, sem
+  descartar o clube. Clubes brasileiros continuam exigindo elenco completo.
+- A fonte repete jogadores transferidos no meio da temporada em dois elencos;
+  cada um fica apenas no clube atual informado por ela.
+- Homônimos de países diferentes (por exemplo, CD Universidad Católica do Chile e
+  do Equador) recebem o país no nome ao entrar no catálogo, pois a conta exige
+  nome único por clube.
+
 ## Dados versus simulação
 
 A fonte fornece identidade, idade/nascimento, nacionalidade, posição, camisa,

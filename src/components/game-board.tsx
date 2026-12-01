@@ -193,6 +193,17 @@ export function GameBoard({ userId, email, onSignOut, initialPage = "menu" }: { 
         if (cancelled) return;
         let effectiveDatabase = localDatabase;
         let catalogUpload: Promise<boolean> | undefined;
+        // Catálogos grandes passam de 20 mil jogadores: o envio demora, mas o estado pendente
+        // só pode ser limpo quando a gravação realmente terminar (e nenhuma edição tiver ocorrido).
+        const uploadCatalog = (value: EditorDatabase) => {
+          const revision = databaseRevision.current;
+          const write = writeCloudDatabase(value, userId);
+          void write.then(
+            () => { if (databaseRevision.current === revision) void cacheDatabase(value, userId, false); },
+            () => undefined,
+          );
+          return withTimeout(write, 60000).then(() => true, () => false);
+        };
         if (databaseRevision.current > 0) {
           // A deliberate editor import/edit supersedes the hydration snapshot. Its own write is queued.
         } else if (cloudDatabase && !pendingDatabaseSync && cloudDatabase.clubs.length >= localDatabase.clubs.length) {
@@ -203,10 +214,10 @@ export function GameBoard({ userId, email, onSignOut, initialPage = "menu" }: { 
           writeLocalDatabase(upgradedCloudDatabase, userId);
           await withTimeout(cacheDatabase(upgradedCloudDatabase, userId, false), 2500).catch(() => undefined);
           if (upgradedCloudDatabase !== upgraded || upgradedCloudDatabase.clubs.length !== cloudDatabase.clubs.length) {
-            catalogUpload = withTimeout(writeCloudDatabase(upgradedCloudDatabase, userId), 8000).then(() => true, () => false);
+            catalogUpload = uploadCatalog(upgradedCloudDatabase);
           }
         } else {
-          catalogUpload = withTimeout(writeCloudDatabase(localDatabase, userId), 8000).then(() => true, () => false);
+          catalogUpload = uploadCatalog(localDatabase);
         }
         const reconciledSaveIds = new Set<string>();
         const merged = mergeCareerSaves(localSaves, cloudSaves).map((save) => {

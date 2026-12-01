@@ -46,3 +46,7 @@ next-env.d.ts
 # Python importer bytecode
 __pycache__/
 *.pyc
+
+# Supabase CLI local state (machine-specific, includes local secrets)
+/supabase/.temp/
+/supabase/.branches/
