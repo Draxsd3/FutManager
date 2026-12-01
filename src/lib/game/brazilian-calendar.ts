@@ -48,7 +48,15 @@ function windowFor(fixture: SeasonFixture, roundIndex: number, count: number): W
   const interpolate = (start: number, end: number, index: number, total: number) =>
     total <= 1 ? start : Math.round(start + (end - start) * index / (total - 1));
   let start: number, end: number, target: number;
-  if (fixture.type === "cup") {
+  if (fixture.type === "continental" || fixture.competitionId.startsWith("international:")) {
+    // Continental reference windows (simplified): groups Feb-May, knockouts Jul-Nov, Recopa Feb.
+    if (fixture.competitionId === "international:Recopa Sul-Americana") {
+      start = day("02-11"); end = day("02-25"); target = interpolate(start, end, roundIndex, count);
+    } else {
+      if (roundIndex < 6) { start = day("02-18"); end = day("05-28"); target = interpolate(start, end, roundIndex, 6); }
+      else { start = day("07-15"); end = day("11-28"); target = interpolate(start, end, roundIndex - 6, Math.max(1, count - 6)); }
+    }
+  } else if (fixture.type === "cup") {
     // Align the existing simplified bracket from the final backwards, without inventing entries/legs.
     const phases = ["02-18", "02-25", "03-11", "03-18", "04-22", "08-01", "08-26", "11-01", "12-06"];
     const phase = Math.max(0, phases.length - count + roundIndex);

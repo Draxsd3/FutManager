@@ -14,7 +14,7 @@ import type {
 } from "@/lib/game/mock-data";
 
 export type CareerCompetitionView = {
-  type: "league" | "state" | "cup";
+  type: "league" | "state" | "cup" | "continental";
   seasonYear?: number;
   hasKnockout?: boolean;
   qualifiesOverall?: boolean;

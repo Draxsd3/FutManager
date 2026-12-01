@@ -12,7 +12,7 @@ export function normalizeHonours(input: unknown, clubId: string) {
   return parsed.achievements;
 }
 export type ChampionshipRecord = {
-  id: string; season: number; competitionId: string; competition: string; category: "national" | "state";
+  id: string; season: number; competitionId: string; competition: string; category: "national" | "state" | "international";
   championId: string; champion: string; runnerUpId: string; runnerUp: string; coach: string;
   scorers: { name: string; club: string; goals: number }[];
 };
@@ -50,7 +50,8 @@ export function archiveChampionships(history: ChampionshipRecord[], season: Care
     if (!championId || !runnerUpId) continue;
     const names = new Map(fixtures.flatMap(f => [[f.homeClubId, f.home], [f.awayClubId, f.away]] as [string, string][]));
     const stats = getCompetitionPlayerStats(fixtures, competitionId), mostGoals = stats[0]?.goals ?? 0;
-    next.push({ id, season: season.season, competitionId, competition: first.competitionName, category: first.type === "state" ? "state" : "national", championId, champion: names.get(championId) ?? "Não informado", runnerUpId, runnerUp: names.get(runnerUpId) ?? "Não informado", coach: championId === season.clubId ? manager : database.clubs.find(c => c.id === championId)?.coachName || "Não informado", scorers: stats.filter(p => mostGoals > 0 && p.goals === mostGoals).map(p => ({ name: p.playerName, club: p.club, goals: p.goals })) });
+    const category = first.type === "state" ? "state" : (first.type === "continental" || competitionId.startsWith("international:")) ? "international" : "national";
+    next.push({ id, season: season.season, competitionId, competition: first.competitionName, category, championId, champion: names.get(championId) ?? "Não informado", runnerUpId, runnerUp: names.get(runnerUpId) ?? "Não informado", coach: championId === season.clubId ? manager : database.clubs.find(c => c.id === championId)?.coachName || "Não informado", scorers: stats.filter(p => mostGoals > 0 && p.goals === mostGoals).map(p => ({ name: p.playerName, club: p.club, goals: p.goals })) });
   }
   return next.length === history.length ? history : next;
 }

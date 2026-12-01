@@ -16,7 +16,7 @@ it("lists Brazilian and South American competitions in catalog", () => {
  const sa = catalog.filter(c=>c.category==="national" && c.location!=="Brasil");
  expect(sa.length).toBe(26);
  expect(sa.every(c=>c.format.includes("referência 2026") || c.format.includes("Referência 2026"))).toBe(true);
- expect(catalog.filter(c=>c.category==="international").map(c=>c.name)).toEqual(["CONMEBOL Libertadores","CONMEBOL Sul-Americana","Recopa Sudamericana"]);
+ expect(catalog.filter(c=>c.category==="international").map(c=>c.name)).toEqual(["CONMEBOL Libertadores","CONMEBOL Sudamericana","Recopa Sudamericana"]);
 });
 it("includes only registered clubs in their competitions and does not mutate the database", () => {
  const db=createDefaultDatabase();

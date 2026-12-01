@@ -72,7 +72,7 @@ describe("SA competition formats", () => {
     // Play all group stage
     const season = {
       version: 1 as const, scope: "career" as const, season: 2026, clubId: db.clubs[0].id, clubName: db.clubs[0].name,
-      division: "Sem divisão nacional" as const, tournaments: [built.registration as any], fixtures: built.fixtures.map((f) => f.stage === "groups" ? { ...f, status: "played" as const, homeScore: 1, awayScore: 0 } : f),
+      division: "Sem divisão nacional" as const, tournaments: [built.registration] as CareerSeason["tournaments"], fixtures: built.fixtures.map((f) => f.stage === "groups" ? { ...f, status: "played" as const, homeScore: 1, awayScore: 0 } : f),
     };
     const advanced = advanceTournaments(season, db);
     const firstKo = advanced.fixtures.filter((f) => f.stage === "knockout" && f.knockoutStage === 0);
@@ -88,7 +88,7 @@ describe("SA competition formats", () => {
     expect(groups).toHaveLength(190); // 20 teams single round-robin
     const season = {
       version: 1 as const, scope: "career" as const, season: 2026, clubId: db.clubs[0].id, clubName: db.clubs[0].name,
-      division: "Sem divisão nacional" as const, tournaments: [built.registration as any], fixtures: built.fixtures.map((f) => f.stage === "groups" ? { ...f, status: "played" as const, homeScore: 2, awayScore: 0 } : f),
+      division: "Sem divisão nacional" as const, tournaments: [built.registration] as CareerSeason["tournaments"], fixtures: built.fixtures.map((f) => f.stage === "groups" ? { ...f, status: "played" as const, homeScore: 2, awayScore: 0 } : f),
     };
     const advanced = advanceTournaments(season, db);
     const firstKo = advanced.fixtures.filter((f) => f.stage === "knockout" && f.knockoutStage === 0);
@@ -112,7 +112,8 @@ describe("SA competition formats", () => {
     const season = createCareerSeason(db, db.clubs[0].id, 2026)!;
     expect(season).not.toBeNull();
     expect(season.tournaments?.[0]?.engine).toBe("sa");
-    expect(season.fixtures.length).toBe(120); // 16 teams single round-robin
+    const domestic = season.fixtures.filter((f) => f.competitionId === "league:Uruguai:URU1");
+    expect(domestic).toHaveLength(120); // 16 teams single round-robin
     expect(season.fixtures.every((f) => f.scheduledDate)).toBe(true);
     expect(season.fixtures.some((f) => f.status === "scheduled" && (f.homeClubId.startsWith("pending:") || f.awayClubId.startsWith("pending:")))).toBe(false);
   });
@@ -121,9 +122,9 @@ describe("SA competition formats", () => {
     const db = saDb("CLPD", 8);
     const season = createCareerSeason(db, db.clubs[0].id, 2026)!;
     const done = playAll(season, db);
-    const played = done.fixtures.filter((f) => f.status === "played");
-    expect(played.length).toBe(8 * 7); // 8 teams double round-robin
-    const table = getCompetitionStandings(done.fixtures, done.fixtures[0].competitionId);
+    const domesticPlayed = done.fixtures.filter((f) => f.status === "played" && f.competitionId === "league:Chile:CLPD");
+    expect(domesticPlayed.length).toBe(8 * 7); // 8 teams double round-robin
+    const table = getCompetitionStandings(done.fixtures, "league:Chile:CLPD");
     expect(table).toHaveLength(8);
     expect(table.reduce((s, r) => s + r.played, 0)).toBe(8 * 14); // 8 teams * 14 games each
   });

@@ -106,7 +106,7 @@ it("uses one domestic CBF plan regardless of the chosen club, state, cup path or
   for (const season of careers) {
     expect(season.calendarVersion).toBe(3);
     expect(season.season).toBe(2026);
-    for (const fixture of season.fixtures.filter(f => f.type !== "cup")) {
+    for (const fixture of season.fixtures.filter(f => f.type !== "cup" && f.type !== "continental")) {
       if (dates.has(fixture.id)) expect(fixture.scheduledDate).toBe(dates.get(fixture.id));
       dates.set(fixture.id, fixture.scheduledDate);
     }

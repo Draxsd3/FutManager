@@ -138,15 +138,15 @@ export function buildCompetitionCatalog(
       name: "CONMEBOL Libertadores",
       category: "international",
       location: "América do Sul",
-      format: "Fases preliminares · grupos · mata-mata (referência) · simulação pendente",
+      format: "8 grupos de 4 · turno e returno · mata-mata ida e volta · final jogo único · referência 2026 simplificada",
       clubs: [],
     },
     {
       id: "international:CONMEBOL Sul-Americana",
-      name: "CONMEBOL Sul-Americana",
+      name: "CONMEBOL Sudamericana",
       category: "international",
       location: "América do Sul",
-      format: "Fase preliminar · grupos · playoff · mata-mata (referência) · simulação pendente",
+      format: "8 grupos de 4 · turno e returno · mata-mata ida e volta · final jogo único · referência 2026 simplificada",
       clubs: [],
     },
     {
@@ -154,7 +154,7 @@ export function buildCompetitionCatalog(
       name: "Recopa Sudamericana",
       category: "international",
       location: "América do Sul",
-      format: "Campeão Libertadores x Campeão Sudamericana · ida e volta (referência)",
+      format: "Campeão da Libertadores x Campeão da Sudamericana · ida e volta · referência",
       clubs: [],
     },
   ];

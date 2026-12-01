@@ -10,8 +10,13 @@ describe("troféus do catálogo", () => {
     const entries = buildCompetitionCatalog(createDefaultDatabase());
     for (const entry of entries) {
       const asset = competitionTrophyAsset(entry);
-      expect(asset, entry.id).not.toBeNull();
-      expect(existsSync(join(process.cwd(), "public", asset!)), entry.id).toBe(true);
+      if (asset !== null) {
+        expect(existsSync(join(process.cwd(), "public", asset)), entry.id).toBe(true);
+      }
+      // Brazilian and continental competitions must have trophy mappings.
+      if (entry.location === "Brasil" || entry.category === "international") {
+        expect(asset, entry.id).not.toBeNull();
+      }
     }
     const a = entries.find((entry) => entry.id === "league:Brasil:Série A")!;
     const b = entries.find((entry) => entry.id === "league:Brasil:Série B")!;

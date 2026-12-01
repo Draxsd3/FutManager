@@ -683,11 +683,11 @@ export function GameBoard({ userId, email, onSignOut, initialPage = "menu" }: { 
       careerCompetitionData[competitionId] = {
         type: metadata.type,
         hasKnockout: competitionFixtures.some(f => f.stage === "knockout"),
-        qualifiesOverall: (competitionSeason?.tournaments?.find(t => t.competitionId === competitionId)?.format as any)?.qualify === "top-eight",
+        qualifiesOverall: (() => { const f = competitionSeason?.tournaments?.find(t => t.competitionId === competitionId)?.format; return !!f && "qualify" in f && f.qualify === "top-eight"; })(),
         groups: (() => {
           const registration = competitionSeason?.tournaments?.find(t => t.competitionId === competitionId);
           if (!registration) return undefined;
-          const format = registration.format as any;
+          const format = registration.format as Record<string, unknown>;
           const groups = format.pairing === "paulista" ? [] : registration.groups.map(g => ({ name: g.name, table: getCompetitionStandings(competitionFixtures, competitionId, g.clubIds) }));
           if (format.qualify === "cearense" && competitionFixtures.some(f => f.stage === "second-groups" && f.status !== "locked")) {
             groups.push(...registration.groups.map((g,i) => ({ name: `2ª fase · Grupo ${i === 0 ? "C" : "D"}`, table: getCompetitionStandings(competitionFixtures, competitionId, getCompetitionStandings(competitionFixtures, competitionId, g.clubIds).slice(0,3).map(r => r.clubId), "second-groups") })));

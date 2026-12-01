@@ -4,13 +4,14 @@ import { playerEligible } from "./simulation/players";
 import { advanceTournaments } from "./tournament-progression";
 import { buildRegisteredTournament, type TournamentRegistration } from "./tournament-schedule";
 import { applyBrazilianCalendar } from "./brazilian-calendar";
-import type { EditorDatabase } from "./editor-data";
+import type { CareerSave, EditorDatabase } from "./editor-data";
 import type { DivisionKey } from "./mock-data";
 import { southAmerica2026Competitions } from "../importer/transfermarkt-regions";
 import { otherScore, seededRandom } from "./live-match";
 import { buildSaTournament, getSaCompetitionFormat } from "./sa-formats";
+import { buildContinentalSeasonFixtures, buildWorldContinentalSeasonFixtures, continentalClubIdsForSeason, sanitizeQualification, simpleContinentalCalendar } from "./continental";
 
-export type SeasonCompetitionType = "league" | "state" | "cup";
+export type SeasonCompetitionType = "league" | "state" | "cup" | "continental";
 export type SeasonFixtureStatus = "scheduled" | "locked" | "played" | "cancelled";
 
 export type SeasonPlayerContribution = {
@@ -299,21 +300,45 @@ function buildCupGroups(database: EditorDatabase, managerClubId: string, season:
 function simpleForeignCalendar(fixtures: SeasonFixture[], seasonYear: number): SeasonFixture[] {
   const DAY = 86_400_000;
   const yearStart = Math.floor(Date.parse(`${seasonYear}-01-15T12:00:00Z`) / DAY);
-  const byRound = new Map<number, SeasonFixture[]>();
-  for (const f of fixtures) byRound.set(f.competitionRound, [...(byRound.get(f.competitionRound) ?? []), f]);
-  const rounds = [...byRound.keys()].sort((a, b) => a - b);
+  const byKey = new Map<string, SeasonFixture[]>();
+  for (const f of fixtures) {
+    const key = `${f.competitionId}::${f.competitionRound}`;
+    byKey.set(key, [...(byKey.get(key) ?? []), f]);
+  }
+  const keys = [...byKey.keys()].sort((a, b) => {
+    const [ca, ra] = a.split("::"); const [cb, rb] = b.split("::");
+    return ca.localeCompare(cb) || Number(ra) - Number(rb);
+  });
   const dated = new Map<string, SeasonFixture>();
-  rounds.forEach((round, index) => {
-    const day = yearStart + index * 7;
+  const offsetByComp = new Map<string, number>();
+  let globalIndex = 0;
+  for (const key of keys) {
+    const [compId] = key.split("::");
+    if (!offsetByComp.has(compId)) { offsetByComp.set(compId, globalIndex); }
+    // Space rounds by 7 days within competition; stagger competitions by 1 day to reduce same-day conflicts.
+    const compOffset = [...offsetByComp.keys()].indexOf(compId);
+    const roundInComp = Number(key.split("::")[1]);
+    const day = yearStart + (roundInComp - 1) * 7 + (compOffset % 3);
+    globalIndex++;
     const iso = new Date(day * DAY).toISOString().slice(0, 10);
-    for (const f of byRound.get(round) ?? []) {
+    for (const f of byKey.get(key) ?? []) {
       dated.set(f.id, { ...f, scheduledDate: iso, calendarRound: day - yearStart + 1, dateSource: "projection" });
     }
-  });
+  }
   return fixtures.map((f) => dated.get(f.id) ?? f);
 }
 
-export function createCareerSeason(database: EditorDatabase, clubId: string, season: number, scope: "career" | "domestic-world" = "career"): CareerSeason | null {
+function buildSeasonContinentals(database: EditorDatabase, clubId: string, season: number, scope: "career" | "domestic-world", options?: { save?: CareerSave; previousSeason?: CareerSeason }) {
+  const qualification = sanitizeQualification(database, continentalClubIdsForSeason(database, season, options?.previousSeason, options?.save));
+  const built = scope === "domestic-world"
+    ? buildWorldContinentalSeasonFixtures({ database, season, qualification, managerClubId: clubId })
+    : buildContinentalSeasonFixtures({ database, season, qualification, managerClubId: clubId });
+  // Give continental fixtures a simple calendar; Brazilian calendar will be applied later for BR clubs.
+  built.fixtures = simpleContinentalCalendar(built.fixtures, season);
+  return built;
+}
+
+export function createCareerSeason(database: EditorDatabase, clubId: string, season: number, scope: "career" | "domestic-world" = "career", options?: { save?: CareerSave; previousSeason?: CareerSeason }): CareerSeason | null {
   const managedClub = database.clubs.find((club) => club.id === clubId);
   if (!managedClub) return null;
   if (managedClub.division === "Sem divisão nacional") {
@@ -332,11 +357,12 @@ export function createCareerSeason(database: EditorDatabase, clubId: string, sea
     const competitionId = sourceCompetition ? `league:${country}:${sourceCompetition.id}` : `league:${country}:Principal`;
     const competitionName = sourceCompetition?.name ?? `Liga Nacional · ${country}`;
     const saFormat = sourceCompetition ? getSaCompetitionFormat(sourceCompetition.id) : undefined;
+    const continental = buildSeasonContinentals(database, clubId, season, scope, options);
     if (sourceCompetition && saFormat) {
       const built = buildSaTournament(database, season, competitionId, competitionName, sourceCompetition.id, clubId);
       if (built) {
-        const fixtures = simpleForeignCalendar(built.fixtures, season);
-        return { version: 1, scope, tournaments: [built.registration as unknown as import("./tournament-schedule").TournamentRegistration], season, clubId, clubName: managedClub.name, division: managedClub.division, fixtures };
+        const fixtures = simpleForeignCalendar([...built.fixtures, ...continental.fixtures], season);
+        return { version: 1, scope, tournaments: [built.registration as unknown as import("./tournament-schedule").TournamentRegistration, ...continental.tournaments as unknown as import("./tournament-schedule").TournamentRegistration[]], season, clubId, clubName: managedClub.name, division: managedClub.division, fixtures };
       }
     }
     // Fallback: simple round-robin when no SA format is defined.
@@ -344,8 +370,8 @@ export function createCareerSeason(database: EditorDatabase, clubId: string, sea
       clubs: participants, season, competitionId, competitionName,
       type: "league", doubleRoundRobin: participants.length <= 20,
     });
-    const fixtures = simpleForeignCalendar(groups.flatMap((g) => g.fixtures), season);
-    return { version: 1, scope, season, clubId, clubName: managedClub.name, division: managedClub.division, fixtures };
+    const fixtures = simpleForeignCalendar([...groups.flatMap((g) => g.fixtures), ...continental.fixtures], season);
+    return { version: 1, scope, tournaments: continental.tournaments.length ? continental.tournaments as unknown as import("./tournament-schedule").TournamentRegistration[] : undefined, season, clubId, clubName: managedClub.name, division: managedClub.division, fixtures };
   }
   const state = resolveClubState(managedClub);
   const brazilianClubs = database.clubs.filter(club => club.division !== "Sem divisão nacional" && club.country.toLocaleLowerCase("pt-BR") === "brasil");
@@ -401,14 +427,18 @@ export function createCareerSeason(database: EditorDatabase, clubId: string, sea
       fixtures.push(scheduled);
     }
   }
+  const continental = buildSeasonContinentals(database, clubId, season, scope, options);
+  tournaments.push(...continental.tournaments as unknown as import("./tournament-schedule").TournamentRegistration[]);
+  fixtures.push(...continental.fixtures);
   const planned = applyBrazilianCalendar({ version: 1, tournaments, season, clubId, clubName: managedClub.name, division: managedClub.division, ...(state ? { state } : {}), fixtures });
-  const careerFixtures = scope==="domestic-world" ? planned.fixtures : planned.fixtures.filter(f => f.competitionId === leagueId || f.competitionId === stateId || f.type === "cup");
+  const isManagerContinental = (f: SeasonFixture) => f.type === "continental" && (f.homeClubId === clubId || f.awayClubId === clubId);
+  const careerFixtures = scope==="domestic-world" ? planned.fixtures : planned.fixtures.filter(f => f.competitionId === leagueId || f.competitionId === stateId || f.type === "cup" || isManagerContinental(f));
   const competitionNames = new Set(careerFixtures.map(f => f.competitionName));
   return { ...planned, scope, tournaments: tournaments.filter(t => careerFixtures.some(f => f.competitionId === t.competitionId)), fixtures: careerFixtures, calendarIssues: planned.calendarIssues?.filter(name => competitionNames.has(name)) };
 }
 
 function typePriority(type: SeasonCompetitionType) {
-  return type === "league" ? 0 : type === "state" ? 1 : 2;
+  return type === "league" ? 0 : type === "state" ? 1 : type === "continental" ? 2 : 3;
 }
 
 export function stateCompetitionName(state: string) {
