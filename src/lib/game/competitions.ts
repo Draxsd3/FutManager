@@ -112,21 +112,18 @@ export function buildCompetitionCatalog(
   };
 
   const southAmericanClubs = database.clubs.filter((club) => club.country.toLocaleLowerCase("pt-BR") !== "brasil");
-  const saByCountry = new Map<string, typeof southAmericanClubs>();
-  for (const club of southAmericanClubs) {
-    const key = club.country;
-    saByCountry.set(key, [...(saByCountry.get(key) ?? []), club]);
-  }
   const southAmericanCompetitions: CompetitionEntry[] = southAmerica2026Competitions.map((comp) => {
-    const clubsInCountry = saByCountry.get(comp.country) ?? [];
+    const clubsInCompetition = southAmericanClubs.filter((club) =>
+      club.sourceCompetitionId ? club.sourceCompetitionId === comp.id : club.country === comp.country,
+    );
     return {
       id: `national:${comp.country}:${comp.id}`,
       name: comp.name,
       category: "national" as const,
       location: comp.country,
       division: comp.division === "Sem divisão nacional" ? undefined : comp.division,
-      format: `Referência 2026 · ${clubsInCountry.length} clubes ${comp.country} cadastrados · simulação pendente`,
-      clubs: clubsInCountry.map((club) => club.name),
+      format: `Referência 2026 · ${clubsInCompetition.length} clubes cadastrados · ${comp.type === "cup" ? "copa" : `nível ${comp.tier}`} · simulação simplificada`,
+      clubs: clubsInCompetition.map((club) => club.name),
     };
   });
 

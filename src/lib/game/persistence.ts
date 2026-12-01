@@ -169,6 +169,8 @@ export async function readCloudDatabase(userId: string): Promise<EditorDatabase 
       id: row.id,
       transfermarkt: row.transfermarkt ?? undefined,
       honours: row.transfermarkt?.honours,
+      sourceCompetitionId: row.source_competition_id ?? row.transfermarkt?.sourceCompetitionId ?? undefined,
+      sourceCompetitionTier: row.source_competition_tier ?? undefined,
       name: row.name,
       shortName: row.short_name,
       division: row.division,
@@ -235,6 +237,8 @@ async function performCloudDatabaseWrite(database: EditorDatabase, expectedUserI
     const rows = database.clubs.map((club) => ({
       id: club.id,
       ...(club.transfermarkt ? { transfermarkt: club.transfermarkt } : {}),
+      source_competition_id: club.sourceCompetitionId ?? club.transfermarkt?.sourceCompetitionId ?? null,
+      source_competition_tier: club.sourceCompetitionTier ?? null,
       owner_id: userId,
       name: club.name,
       short_name: club.shortName,

@@ -9,7 +9,7 @@ import { allCompetitionIds, importRegions, type ImportRegionId } from "./transfe
 
 export const COLLECTION_VERSION = 3;
 /** Compatibilidade com consumidores e testes que ainda usam a lista brasileira. */
-export const nationalCompetitions = importRegions.brazil.competitions.map(({ id, division, expected }) => ({ id, division, expected }));
+export const nationalCompetitions = importRegions.brazil.competitions.map(({ id, division, expected, country, level, type, tier }) => ({ id, division, expected, country, level, type, tier }));
 export const liveRequestSchema = z.discriminatedUnion("action", [
   z.object({ action: z.literal("honours"), club: z.string().regex(/^[1-9]\d{0,9}$/) }),
   z.object({ action: z.literal("loans"), player: z.string().regex(/^[1-9]\d{0,9}$/) }),
@@ -218,7 +218,7 @@ export async function collectNationalSnapshot(options: LiveOptions) {
         throw new Error(`${competition.name}: esperados ${competition.expected} clubes; fonte retornou ${members.clubs.length}. Nada foi aplicado.`);
       }
       if (!members.clubs.length) throw new Error(`${competition.name}: lista de participantes vazia. Nada foi aplicado.`);
-      checkpoint.snapshot.competitions!.push({ ...season, division: competition.division, country: competition.country, level: competition.level });
+      checkpoint.snapshot.competitions!.push({ ...season, division: competition.division, country: competition.country, level: competition.level, type: competition.type, tier: competition.tier });
       for (const club of members.clubs) {
         if (seen.has(club.id)) continue;
         seen.add(club.id);

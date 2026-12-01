@@ -35,7 +35,7 @@ export function prepareNationalSeed(input: unknown, seedId: string, processedAt 
   for (const expected of nationalCompetitions) {
     const comp = file.competitions.find(comp => comp.id === expected.id);
     if (!comp || comp.clubs.length !== expected.expected) throw new Error(`${expected.division}: participantes incompletos no arquivo.`);
-    checkpoint.snapshot.competitions!.push({ id: comp.id, name: comp.name, seasonId: comp.seasonId, division: expected.division });
+    checkpoint.snapshot.competitions!.push({ id: comp.id, name: comp.name, seasonId: comp.seasonId, division: expected.division, country: expected.country, level: expected.level, type: expected.type, tier: expected.tier });
     for (const club of comp.clubs) {
       if (clubIds.has(club.id)) throw new Error("Clube duplicado no arquivo.");
       clubIds.add(club.id);

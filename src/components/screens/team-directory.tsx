@@ -11,6 +11,7 @@ import type { EditorClub, EditorDatabase, EditorPlayer } from "@/lib/game/editor
 import type { Player, PositionCode } from "@/lib/game/mock-data";
 import { positionLabel } from "@/lib/game/mock-data";
 import type { PlayerCareerRecord } from "@/lib/game/career";
+import { southAmerica2026Competitions } from "@/lib/importer/transfermarkt-regions";
 import { transferAskingPrice, simulatedReleaseClauseBrl, formatBrl, type TransferNegotiation } from "@/lib/game/transfers";
 import { Crest } from "@/components/ui/club-sidebar";
 
@@ -19,8 +20,20 @@ const control = "rounded-xl border border-[#d5e0d8] bg-white px-3 py-2.5 text-sm
 const primaryButton = "inline-flex items-center justify-center gap-2 rounded-xl bg-[#216b43] px-4 py-2.5 text-sm font-bold text-white transition hover:bg-[#175735] disabled:cursor-not-allowed disabled:opacity-50";
 const secondaryButton = "inline-flex items-center justify-center gap-2 rounded-xl border border-[#d5e0d8] bg-white px-4 py-2.5 text-sm font-bold text-[#354d3c] transition hover:bg-[#f4f8f5]";
 const nationalDivisionOrder = ["Série A", "Série B", "Série C", "Série D", "Sem divisão nacional"];
+const saCompetitionById = new Map(southAmerica2026Competitions.map((competition) => [competition.id, competition]));
 const divisionRank = (division: string) => { const index = nationalDivisionOrder.indexOf(division); return index < 0 ? nationalDivisionOrder.length : index; };
-const divisionLabel = (division: string, country: string) => country === "Brasil" && /^Série [ABCD]$/.test(division) ? `Brasileirão · ${division}` : division;
+const clubGroupLabel = (club: EditorClub) => {
+  if (club.country === "Brasil" && /^Série [ABCD]$/.test(club.division)) return `Brasileirão · ${club.division}`;
+  const competition = club.sourceCompetitionId ? saCompetitionById.get(club.sourceCompetitionId) : undefined;
+  if (competition) return competition.name;
+  return club.division;
+};
+const clubGroupKey = (club: EditorClub) => club.sourceCompetitionId ? `comp:${club.sourceCompetitionId}` : `div:${club.country}:${club.division}`;
+const clubGroupRank = (club: EditorClub) => {
+  const competition = club.sourceCompetitionId ? saCompetitionById.get(club.sourceCompetitionId) : undefined;
+  if (competition) return competition.tier === 0 ? 100 : competition.tier;
+  return divisionRank(club.division);
+};
 const positionOrder: Record<PositionCode, number> = { G: 0, L: 1, Z: 2, M: 3, A: 4 };
 
 type TeamPlayer = {
@@ -61,13 +74,13 @@ export function TeamDirectory({
   const visibleClubs = useMemo(() => database.clubs
     .filter((item) => (!country || item.country === country) && (!division || item.division === division)
       && item.name.toLocaleLowerCase("pt-BR").includes(query.trim().toLocaleLowerCase("pt-BR")))
-    .sort((a, b) => a.country.localeCompare(b.country) || divisionRank(a.division) - divisionRank(b.division) || a.division.localeCompare(b.division) || a.name.localeCompare(b.name, "pt-BR")),
+    .sort((a, b) => a.country.localeCompare(b.country) || clubGroupRank(a) - clubGroupRank(b) || clubGroupLabel(a).localeCompare(clubGroupLabel(b), "pt-BR") || a.name.localeCompare(b.name, "pt-BR")),
   [database.clubs, country, division, query]);
   const clubGroups = useMemo(() => {
-    const groups = new Map<string, { country: string; division: string; clubs: EditorClub[] }>();
+    const groups = new Map<string, { country: string; label: string; clubs: EditorClub[] }>();
     for (const item of visibleClubs) {
-      const key = JSON.stringify([item.country, item.division]);
-      const group = groups.get(key) ?? { country: item.country, division: item.division, clubs: [] };
+      const key = clubGroupKey(item);
+      const group = groups.get(key) ?? { country: item.country, label: clubGroupLabel(item), clubs: [] };
       group.clubs.push(item);
       groups.set(key, group);
     }
@@ -177,10 +190,10 @@ export function TeamDirectory({
           <div className="min-h-0 flex-1 space-y-1 overflow-y-auto p-2">
             {clubGroups.map(([key, group]) => {
               const expanded = expandedGroups[key] ?? !!query.trim();
-              return <section key={key} aria-label={`${divisionLabel(group.division, group.country)} · ${group.country}`} className="mb-3 last:mb-0">
+              return <section key={key} aria-label={`${group.label} · ${group.country}`} className="mb-3 last:mb-0">
               <h2 className="sticky top-0 z-10 mb-1 rounded-lg border-b border-[#dce3da] bg-[#f5f6f3] text-xs font-bold text-[#354d3c]">
                 <button type="button" aria-expanded={expanded} onClick={async () => setExpandedGroups(current => ({ ...current, [key]: !expanded }))} className="flex w-full items-center justify-between gap-2 rounded-lg px-3 py-2 text-left hover:bg-[#eaf1e4] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#438657]">
-                  <span className="min-w-0 flex-1">{divisionLabel(group.division, group.country)}{countryOptions.length > 1 && <small className="mt-1 block text-[10px] font-normal text-[#5f705e]">{group.country}</small>}</span>
+                  <span className="min-w-0 flex-1">{group.label}{countryOptions.length > 1 && <small className="mt-1 block text-[10px] font-normal text-[#5f705e]">{group.country}</small>}</span>
                   <span className="rounded-md bg-[#e5eedf] px-2 py-1 text-[10px] tabular-nums" aria-label={`${group.clubs.length} clubes`}>{group.clubs.length}</span>
                   <span aria-hidden="true" className="text-[12px] text-[#5f705e]">{expanded ? "▾" : "▸"}</span>
                 </button>
@@ -190,7 +203,7 @@ export function TeamDirectory({
               const rosterCount = item.name === club ? squad.length : database.players.filter((player) => player.clubId === item.id && !completedTransfers.has(player.id)).length;
               return <button key={item.id} aria-pressed={isActive} onClick={async () => chooseClub(item)} className={`flex w-full items-center gap-3 rounded-xl border px-3 py-2.5 text-left transition ${isActive ? "border-[#81b48d] bg-[#eef7f0] shadow-sm" : "border-transparent hover:border-[#e3ece4] hover:bg-[#f7faf7]"}`}>
                 <Crest club={item} size="sm" />
-                <span className="min-w-0 flex-1"><b className="block truncate text-[13px]">{item.name}</b><small className="mt-0.5 block truncate text-[10px] text-[#718477]">{item.country} · {item.division}</small></span>
+                <span className="min-w-0 flex-1"><b className="block truncate text-[13px]">{item.name}</b><small className="mt-0.5 block truncate text-[10px] text-[#718477]">{item.country} · {item.division === "Sem divisão nacional" && item.sourceCompetitionId ? clubGroupLabel(item) : item.division}</small></span>
                 <span className="text-[10px] font-bold text-[#789080]">{rosterCount}</span>
               </button>;
               })}

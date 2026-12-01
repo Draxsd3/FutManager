@@ -3,6 +3,8 @@ import type { ManualPosition, PlayerCareerRecord } from "@/lib/game/career";
 
 export type ClubRow = {
   transfermarkt?: import("@/lib/game/editor-data").TransfermarktOrigin | null;
+  source_competition_id?: string | null;
+  source_competition_tier?: number | null;
   id: string; owner_id: string; name: string; short_name: string; division: string; state: string | null;
   founded_year: number | null; primary_color: string; secondary_color: string;
   stadium_name: string; stadium_capacity: number; created_at: string; updated_at: string;

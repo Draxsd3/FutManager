@@ -10,6 +10,8 @@ export type TransfermarktOrigin = {
   loan?: LoanContract;
   manualCorrection?: { fields: string[]; correctedAt: string };
   id: string; collectedAt: string; season: string;
+  /** Transfermarkt competition ID that established this club in the catalog. */
+  sourceCompetitionId?: string;
   marketValueFxVersion?: string;
   marketValueEur?: number | null; dateOfBirth?: string | null;
   photoUrl?: string;
@@ -18,6 +20,10 @@ export type TransfermarktOrigin = {
 export type EditorClub = {
   honours?: HistoricalHonour[];
   transfermarkt?: TransfermarktOrigin;
+  /** Real source competition from import manifests; drives foreign season grouping. */
+  sourceCompetitionId?: string;
+  /** Real tier within the source competition (1 = top league). Cups use 0. */
+  sourceCompetitionTier?: number;
   id: string;
   name: string;
   shortName: string;
@@ -239,6 +245,7 @@ export function upgradeEditorDatabase(rawDatabase: EditorDatabase): EditorDataba
     ...club,
     shortName: repairClubShortName(club.name, club.shortName),
     country: club.country ?? "Brasil",
+    sourceCompetitionId: club.sourceCompetitionId ?? club.transfermarkt?.sourceCompetitionId,
     state: club.state ?? clubStates[club.name],
     level: club.level ?? Math.max(1, 16 - Object.keys(clubs).indexOf(club.division) * 3 - (index % 4)),
     coachName: club.coachName ?? "Técnico interino",

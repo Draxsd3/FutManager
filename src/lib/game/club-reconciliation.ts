@@ -236,6 +236,8 @@ export function reconcileEditorDatabase(database: EditorDatabase): {
         ...club,
         division: dup.division || club.division,
         state: club.state || explicitState || dup.state,
+        sourceCompetitionId: dup.sourceCompetitionId ?? club.sourceCompetitionId,
+        sourceCompetitionTier: dup.sourceCompetitionTier ?? club.sourceCompetitionTier,
         transfermarkt: dup.transfermarkt ?? club.transfermarkt,
         honours: dup.honours ?? dup.transfermarkt?.honours ?? club.honours,
         stadiumName: isMeaningfulText(dup.stadiumName) ? dup.stadiumName : club.stadiumName,

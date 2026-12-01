@@ -44,7 +44,7 @@ const clubSchema = z.object({
 });
 export const transfermarktSnapshotSchema = z.object({
   version: z.union([z.literal(1), z.literal(2)]),
-  competitions: z.array(z.object({ id: z.string().regex(/^[A-Za-z0-9]+$/), name: z.string().min(1), division: divisionSchema, seasonId: z.string().min(1), country: z.string().trim().min(1).max(100).optional(), level: z.number().int().min(1).max(20).optional() })).optional(),
+  competitions: z.array(z.object({ id: z.string().regex(/^[A-Za-z0-9]+$/), name: z.string().min(1), division: divisionSchema, seasonId: z.string().min(1), country: z.string().trim().min(1).max(100).optional(), level: z.number().int().min(1).max(20).optional(), type: z.enum(["league", "cup"]).optional(), tier: z.number().int().min(0).max(10).optional() })).optional(),
   generatedAt: z.iso.datetime({ offset: true }).nullable(),
   seasonId: z.string().regex(/^\d{4}$/).nullable(), clubs: z.array(clubSchema).max(2000),
 });
@@ -159,6 +159,7 @@ export function applyTransfermarktSnapshot(
       const foreignShortName = foreignInitials.length >= 2
         ? foreignInitials
         : (normalizeName(incoming.name).replace(/[^a-z0-9]/g, "").slice(0, 3).toUpperCase() || "TM").padEnd(2, "M");
+      const incomingCompetition = snapshot.competitions?.find(item => item.id === incoming.competitionId);
       club = {
         id: crypto.randomUUID(),
         name: spec?.name ?? (incomingCountry === "Brasil" ? incoming.name : incomingName),
@@ -166,6 +167,8 @@ export function applyTransfermarktSnapshot(
           ? (incoming.shortName ?? incoming.name).slice(0, 3).toUpperCase()
           : foreignShortName),
         division: incoming.division!,
+        ...(incoming.competitionId ? { sourceCompetitionId: incoming.competitionId } : {}),
+        ...(incomingCompetition?.tier !== undefined ? { sourceCompetitionTier: incomingCompetition.tier } : {}),
         state: incomingCountry === "Brasil" ? incoming.state ?? spec?.state : undefined,
         country: incomingCountry,
         foundedYear: 0,
@@ -221,7 +224,12 @@ export function applyTransfermarktSnapshot(
       });
     });
     playersByClub.set(club.id, roster);
-    return { ...club, honours: incoming.honours ?? club.honours, state: club.state ?? incoming.state, transfermarkt: { id: incoming.id, collectedAt: incoming.fetchedAt, season: snapshot.seasonId ?? "2026", honours: incoming.honours ?? club.honours }, division: snapshot.version === 2 ? incoming.division! : club.division, stadiumName: incoming.stadiumName ?? club.stadiumName,
+    const incomingCompetition = snapshot.competitions?.find(item => item.id === incoming.competitionId);
+    return { ...club, honours: incoming.honours ?? club.honours, state: club.state ?? incoming.state,
+      sourceCompetitionId: incoming.competitionId ?? club.sourceCompetitionId,
+      sourceCompetitionTier: incomingCompetition?.tier ?? club.sourceCompetitionTier,
+      transfermarkt: { id: incoming.id, collectedAt: incoming.fetchedAt, season: snapshot.seasonId ?? "2026", honours: incoming.honours ?? club.honours, sourceCompetitionId: incoming.competitionId ?? club.transfermarkt?.sourceCompetitionId },
+      division: snapshot.version === 2 ? incoming.division! : club.division, stadiumName: incoming.stadiumName ?? club.stadiumName,
       stadiumCapacity: incoming.stadiumCapacity ?? club.stadiumCapacity,
       coachName: incoming.coachName ?? club.coachName };
   });

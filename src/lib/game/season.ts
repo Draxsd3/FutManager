@@ -6,6 +6,7 @@ import { buildRegisteredTournament, type TournamentRegistration } from "./tourna
 import { applyBrazilianCalendar } from "./brazilian-calendar";
 import type { EditorDatabase } from "./editor-data";
 import type { DivisionKey } from "./mock-data";
+import { southAmerica2026Competitions } from "../importer/transfermarkt-regions";
 import { otherScore, seededRandom } from "./live-match";
 
 export type SeasonCompetitionType = "league" | "state" | "cup";
@@ -316,13 +317,23 @@ export function createCareerSeason(database: EditorDatabase, clubId: string, sea
   if (!managedClub) return null;
   if (managedClub.division === "Sem divisão nacional") {
     const country = managedClub.country;
-    const countryClubs = database.clubs.filter((club) => club.country === country && club.division === "Sem divisão nacional");
-    if (countryClubs.length < 2) return null;
-    const leagueId = `league:${country}:Principal`;
-    const leagueName = `Liga Nacional · ${country}`;
+    const sourceId = managedClub.sourceCompetitionId;
+    const sourceCompetition = sourceId ? southAmerica2026Competitions.find((competition) => competition.id === sourceId) : undefined;
+    const competitionClubs = sourceCompetition
+      ? database.clubs.filter((club) => club.sourceCompetitionId === sourceId)
+      : database.clubs.filter((club) => club.country === country && club.division === "Sem divisão nacional" && !club.sourceCompetitionId);
+    // Backward compat: older saves without sourceCompetitionId keep the country aggregate.
+    const fallbackClubs = !sourceCompetition && !sourceId
+      ? database.clubs.filter((club) => club.country === country && club.division === "Sem divisão nacional")
+      : competitionClubs;
+    const participants = fallbackClubs.length >= 2 ? fallbackClubs : competitionClubs;
+    if (participants.length < 2) return null;
+    const competitionId = sourceCompetition ? `league:${country}:${sourceCompetition.id}` : `league:${country}:Principal`;
+    const competitionName = sourceCompetition?.name ?? `Liga Nacional · ${country}`;
+    // Simple calendar fallback for now; structure is per real competition.
     const groups = buildRoundRobinGroups({
-      clubs: countryClubs, season, competitionId: leagueId, competitionName: leagueName,
-      type: "league", doubleRoundRobin: countryClubs.length <= 20,
+      clubs: participants, season, competitionId, competitionName,
+      type: "league", doubleRoundRobin: participants.length <= 20,
     });
     const fixtures = simpleForeignCalendar(groups.flatMap((g) => g.fixtures), season);
     return { version: 1, scope, season, clubId, clubName: managedClub.name, division: managedClub.division, fixtures };
