@@ -683,12 +683,13 @@ export function GameBoard({ userId, email, onSignOut, initialPage = "menu" }: { 
       careerCompetitionData[competitionId] = {
         type: metadata.type,
         hasKnockout: competitionFixtures.some(f => f.stage === "knockout"),
-        qualifiesOverall: competitionSeason?.tournaments?.find(t => t.competitionId === competitionId)?.format.qualify === "top-eight",
+        qualifiesOverall: (competitionSeason?.tournaments?.find(t => t.competitionId === competitionId)?.format as any)?.qualify === "top-eight",
         groups: (() => {
           const registration = competitionSeason?.tournaments?.find(t => t.competitionId === competitionId);
           if (!registration) return undefined;
-          const groups = registration.format.pairing === "paulista" ? [] : registration.groups.map(g => ({ name: g.name, table: getCompetitionStandings(competitionFixtures, competitionId, g.clubIds) }));
-          if (registration.format.qualify === "cearense" && competitionFixtures.some(f => f.stage === "second-groups" && f.status !== "locked")) {
+          const format = registration.format as any;
+          const groups = format.pairing === "paulista" ? [] : registration.groups.map(g => ({ name: g.name, table: getCompetitionStandings(competitionFixtures, competitionId, g.clubIds) }));
+          if (format.qualify === "cearense" && competitionFixtures.some(f => f.stage === "second-groups" && f.status !== "locked")) {
             groups.push(...registration.groups.map((g,i) => ({ name: `2ª fase · Grupo ${i === 0 ? "C" : "D"}`, table: getCompetitionStandings(competitionFixtures, competitionId, getCompetitionStandings(competitionFixtures, competitionId, g.clubIds).slice(0,3).map(r => r.clubId), "second-groups") })));
           }
           if (competitionFixtures.some(f => f.stage === "relegation" && f.status !== "locked" && !f.leg)) {
@@ -702,6 +703,7 @@ export function GameBoard({ userId, email, onSignOut, initialPage = "menu" }: { 
             }
             groups.push({ name: "Permanência", table });
           }
+          if (groups.length === 1 && groups[0].name === "Tabela" && !competitionFixtures.some(f => f.stage === "knockout")) groups.splice(0, groups.length);
           return groups.length ? groups : undefined;
         })(),
         formatNote: (() => {

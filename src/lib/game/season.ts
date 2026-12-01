@@ -8,6 +8,7 @@ import type { EditorDatabase } from "./editor-data";
 import type { DivisionKey } from "./mock-data";
 import { southAmerica2026Competitions } from "../importer/transfermarkt-regions";
 import { otherScore, seededRandom } from "./live-match";
+import { buildSaTournament, getSaCompetitionFormat } from "./sa-formats";
 
 export type SeasonCompetitionType = "league" | "state" | "cup";
 export type SeasonFixtureStatus = "scheduled" | "locked" | "played" | "cancelled";
@@ -330,7 +331,15 @@ export function createCareerSeason(database: EditorDatabase, clubId: string, sea
     if (participants.length < 2) return null;
     const competitionId = sourceCompetition ? `league:${country}:${sourceCompetition.id}` : `league:${country}:Principal`;
     const competitionName = sourceCompetition?.name ?? `Liga Nacional · ${country}`;
-    // Simple calendar fallback for now; structure is per real competition.
+    const saFormat = sourceCompetition ? getSaCompetitionFormat(sourceCompetition.id) : undefined;
+    if (sourceCompetition && saFormat) {
+      const built = buildSaTournament(database, season, competitionId, competitionName, sourceCompetition.id, clubId);
+      if (built) {
+        const fixtures = simpleForeignCalendar(built.fixtures, season);
+        return { version: 1, scope, tournaments: [built.registration as unknown as import("./tournament-schedule").TournamentRegistration], season, clubId, clubName: managedClub.name, division: managedClub.division, fixtures };
+      }
+    }
+    // Fallback: simple round-robin when no SA format is defined.
     const groups = buildRoundRobinGroups({
       clubs: participants, season, competitionId, competitionName,
       type: "league", doubleRoundRobin: participants.length <= 20,
@@ -445,7 +454,13 @@ export function completeCareerFixture(
     }
     const dueCupBackground = item.type === "cup" && item.status === "locked" && item.homeClubId !== season.clubId && item.awayClubId !== season.clubId && item.calendarRound <= fixture.calendarRound;
     const dueScheduled = item.status === "scheduled" && item.calendarRound <= fixture.calendarRound;
-    if ((dueCupBackground || dueScheduled) && (!season.calendarVersion || item.scheduledDate)) return simulateFixture(database, item,discipline);
+    if ((dueCupBackground || dueScheduled) && (!season.calendarVersion || item.scheduledDate)) {
+      const sim = simulateFixture(database, item, discipline);
+      if ((sim.type === "cup" || sim.stage === "knockout" || sim.stage === "access-playoff") && sim.homeScore === sim.awayScore && !sim.winnerClubId) {
+        return { ...sim, winnerClubId: seededRandom(`${sim.id}|penalties`)() < 0.5 ? sim.homeClubId : sim.awayClubId };
+      }
+      return sim;
+    }
     return item;
   }).map(item=>[item.id,item]));
   const settled=season.fixtures.map(item=>updates.get(item.id)!);
@@ -473,11 +488,20 @@ export function completeCareerFixture(
     const cutoff = fixture.calendarRound;
     const fixtures = advanced.fixtures.map(f => {
       if (f.status !== "scheduled" || f.calendarRound > cutoff || !f.scheduledDate || f.homeClubId === season.clubId || f.awayClubId === season.clubId) return f;
+      if (f.homeClubId.startsWith("pending:") || f.awayClubId.startsWith("pending:")) return f;
       changed = true;
-      return simulateFixture(database, f,discipline);
+      const sim = simulateFixture(database, f, discipline);
+      if ((sim.type === "cup" || sim.stage === "knockout" || sim.stage === "access-playoff") && sim.homeScore === sim.awayScore && !sim.winnerClubId) {
+        return { ...sim, winnerClubId: seededRandom(`${sim.id}|penalties`)() < 0.5 ? sim.homeClubId : sim.awayClubId };
+      }
+      return sim;
     });
     if (!changed) break;
     advanced = advanceTournaments({ ...advanced, fixtures }, database);
+  }
+  // Invariant: never expose a playable fixture with unresolved participants.
+  if (advanced.fixtures.some(f => f.status === "scheduled" && (f.homeClubId.startsWith("pending:") || f.awayClubId.startsWith("pending:")))) {
+    advanced = { ...advanced, fixtures: advanced.fixtures.map(f => f.status === "scheduled" && (f.homeClubId.startsWith("pending:") || f.awayClubId.startsWith("pending:")) ? { ...f, status: "locked" as const } : f) };
   }
   return advanced;
 }

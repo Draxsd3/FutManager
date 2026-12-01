@@ -1,6 +1,7 @@
 import { resolveRegisteredClub, STATE_FORMATS_2026 } from "./tournament-formats";
 import type { EditorDatabase } from "./editor-data";
 import { southAmerica2026Competitions } from "../importer/transfermarkt-regions";
+import { getSaCompetitionFormat } from "./sa-formats";
 
 export type CompetitionCategory =
   "national" | "state" | "regional" | "international";
@@ -116,13 +117,17 @@ export function buildCompetitionCatalog(
     const clubsInCompetition = southAmericanClubs.filter((club) =>
       club.sourceCompetitionId ? club.sourceCompetitionId === comp.id : club.country === comp.country,
     );
+    const saFormat = getSaCompetitionFormat(comp.id);
+    const formatLabel = saFormat
+      ? `${saFormat.description} · ${clubsInCompetition.length} clubes cadastrados · referência 2026`
+      : `Referência 2026 · ${clubsInCompetition.length} clubes cadastrados · ${comp.type === "cup" ? "copa" : `nível ${comp.tier}`} · simulação simplificada`;
     return {
       id: `national:${comp.country}:${comp.id}`,
       name: comp.name,
       category: "national" as const,
       location: comp.country,
       division: comp.division === "Sem divisão nacional" ? undefined : comp.division,
-      format: `Referência 2026 · ${clubsInCompetition.length} clubes cadastrados · ${comp.type === "cup" ? "copa" : `nível ${comp.tier}`} · simulação simplificada`,
+      format: formatLabel,
       clubs: clubsInCompetition.map((club) => club.name),
     };
   });

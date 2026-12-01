@@ -1,12 +1,15 @@
 import type { EditorDatabase } from "./editor-data";
 import { buildRoundRobinGroups, type SeasonFixture } from "./season";
 import { resolveRegisteredClub, SERIE_D_GROUPS_2026, STATE_FORMATS_2026, type TournamentFormat } from "./tournament-formats";
+import type { SaCompetitionFormat } from "./sa-formats";
 
 export type TournamentRegistration = {
   competitionId: string;
   groups: { name: string; clubIds: string[] }[];
-  format: TournamentFormat;
+  format: TournamentFormat | SaCompetitionFormat;
   incomplete: string[];
+  /** Discriminates progression/scheduling engine. Default/absent = brazil. */
+  engine?: "brazil" | "sa";
 };
 
 export function buildRegisteredTournament(database: EditorDatabase, season: number, competitionId: string, competitionName: string, state?: string) {

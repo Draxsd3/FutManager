@@ -1,6 +1,8 @@
 import { seededRandom } from "./live-match";
 import type { EditorDatabase } from "./editor-data";
 import { getCompetitionStandings, type CareerSeason, type SeasonFixture } from "./season";
+import { advanceSaTournaments, type SaTournamentRegistration } from "./sa-formats";
+import type { TournamentFormat } from "./tournament-formats";
 
 /** Aggregate score, never away-goals. First legs do not produce a tie winner. */
 export function knockoutWinner(fixtures: SeasonFixture[]): string | undefined {
@@ -16,7 +18,7 @@ export function knockoutWinner(fixtures: SeasonFixture[]): string | undefined {
 
 export function advanceTournaments(season: CareerSeason, database: EditorDatabase): CareerSeason {
   if (!season.tournaments?.length) return season;
-  const fixtures = season.fixtures.map(f => ({ ...f }));
+  let fixtures = season.fixtures.map(f => ({ ...f }));
   const clubs = new Map(database.clubs.map(c => [c.id, c]));
   for (const last of fixtures.filter(f => (f.stage === "knockout" || f.stage === "access-playoff" || (f.stage === "relegation" && f.leg)) && f.status === "played")) {
     const tie = fixtures.filter(f => f.competitionId === last.competitionId && f.stage === last.stage && f.knockoutStage === last.knockoutStage && f.tieIndex === last.tieIndex);
@@ -27,8 +29,12 @@ export function advanceTournaments(season: CareerSeason, database: EditorDatabas
     else if (last.stage === "access-playoff") last.winnerClubId = last.homeClubId; // REC art. 21 §5: best campaign, not a shootout.
     else if (!last.winnerClubId) last.winnerClubId = seededRandom(`${last.id}|penalties`)() < .5 ? last.homeClubId : last.awayClubId;
   }
+  const saRegs = season.tournaments.filter((t): t is SaTournamentRegistration => t.engine === "sa");
+  if (saRegs.length) fixtures = advanceSaTournaments(fixtures, saRegs, new Map([...clubs].map(([id, c]) => [id, c.name])));
   for (const tournament of season.tournaments) {
-    const { competitionId, format } = tournament;
+    if (tournament.engine === "sa") continue;
+    const { competitionId } = tournament;
+    const format = tournament.format as TournamentFormat;
     const games = () => fixtures.filter(f => f.competitionId === competitionId);
     const first = games().filter(f => f.stage === "groups");
     if (!first.length || first.some(f => f.status !== "played")) continue;

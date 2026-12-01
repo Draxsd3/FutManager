@@ -45,7 +45,7 @@ it("browses other divisions and categories without fabricating results or regist
     screen.getByRole("table").querySelector("tbody tr td")?.textContent,
   ).toBe("—");
 
-  expect(screen.queryByRole("button", { name: "Internacional" })).toBeNull();
+  expect(screen.getByRole("button", { name: "Internacional" })).toBeTruthy();
   expect(screen.queryByRole("button", { name: "Seleções" })).toBeNull();
   for (const division of ["C", "D"]) {
     fireEvent.click(screen.getByRole("button", { name: new RegExp(`Brasileirão · Série ${division}`) }));
