@@ -3,7 +3,7 @@ import type { EditorClub } from "./editor-data";
 export type TournamentFormat = {
   groups: string[][];
   pairing: "within" | "cross" | "paulista";
-  qualify: "four" | "leaders-best-second" | "top-eight" | "cearense";
+  qualify: "four" | "leaders-best-second" | "top-eight" | "cearense" | "top-four";
   legs: number[];
   description: string;
 };
@@ -17,6 +17,10 @@ export const STATE_FORMATS_2026: Record<string, TournamentFormat> = {
   "Goiás": { groups: [["Vila Nova", "CRAC", "Inhumas", "Goiatuba"], ["Anápolis", "Goiás", "Jataiense", "Aparecidense"], ["Atlético Goianiense", "ABECAT", "Centro Oeste", "Anapolina"]], pairing: "cross", qualify: "top-eight", legs: [2,2,2], description: "3 grupos de 4 · confrontos entre grupos · 8 melhores da classificação geral" },
   "Ceará": { groups: [["Fortaleza", "Ferroviário", "Maracanã", "Horizonte", "Quixadá"], ["Ceará", "Floresta", "Iguatu", "Tirol", "Maranguape"]], pairing: "within", qualify: "cearense", legs: [2,2], description: "2 grupos de 5 · jogos no grupo · 3 por grupo à segunda fase cruzada" },
   "São Paulo": { groups: [["Corinthians", "Palmeiras", "São Paulo", "Santos"], ["São Bernardo", "Grêmio Novorizontino", "Red Bull Bragantino", "Mirassol"], ["Ponte Preta", "Guarani", "Velo Clube", "Portuguesa"], ["Botafogo SP", "Noroeste", "Capivariano", "Primavera-SP"]], pairing: "paulista", qualify: "top-eight", legs: [1,1,2], description: "Potes, não grupos classificatórios · 8 jogos · tabela única · 8 às quartas" },
+  "Bahia": { groups: [["Bahia", "Vitória", "Atlético Alagoinhas", "Jacuipense", "Juazeirense"]], pairing: "within", qualify: "top-four", legs: [2,2], description: "5 clubes - turno unico - semifinal e final em ida e volta" },
+  "Maranhão": { groups: [["Maranhão", "Imperatriz", "Moto Club", "Sampaio Corrêa", "IAPE"]], pairing: "within", qualify: "top-four", legs: [2,2], description: "5 clubes - turno unico - semifinal e final em ida e volta" },
+  "Mato Grosso": { groups: [["Cuiabá", "Luverdense", "Mixto", "União Rondonópolis", "Operário - MT"]], pairing: "within", qualify: "top-four", legs: [2,2], description: "5 clubes - turno unico - semifinal e final em ida e volta" },
+  "Pernambuco": { groups: [["Sport Recife", "Náutico", "Santa Cruz", "Central - PE", "Retrô"]], pairing: "within", qualify: "top-four", legs: [2,2], description: "5 clubes - turno unico - semifinal e final em ida e volta" },
 };
 
 export const SERIE_D_GROUPS_2026 = [

@@ -111,7 +111,7 @@ it("uses one domestic CBF plan regardless of the chosen club, state, cup path or
       dates.set(fixture.id, fixture.scheduledDate);
     }
     for (const fixture of season.fixtures.filter(f => f.type === "cup")) {
-      const key = `cup:${fixture.competitionRound}`;
+      const key = `cup:${fixture.competitionId}:${fixture.competitionRound}`;
       if (dates.has(key)) expect(fixture.scheduledDate).toBe(dates.get(key));
       dates.set(key, fixture.scheduledDate);
     }

@@ -73,6 +73,7 @@ export function advanceTournaments(season: CareerSeason, database: EditorDatabas
     } else if (format.qualify === "leaders-best-second") {
       pairs = pairRanked([...byRank(grouped.map(g => g[0]).filter(Boolean)), ...byRank(grouped.map(g => g[1]).filter(Boolean)).slice(0,1)]);
     } else if (format.qualify === "top-eight") pairs = pairRanked(rank().slice(0,8));
+    else if (format.qualify === "top-four") pairs = grouped.flatMap(g => pairRanked(g.slice(0,4)));
     else if (isD) {
       for (let g = 0; g < grouped.length; g += 2) {
         const a = grouped[g], b = grouped[g+1];

@@ -58,7 +58,7 @@ export function buildRegisteredTournament(database: EditorDatabase, season: numb
   if (!isD) fixtures = balanceHomeFixtures(fixtures);
   const lastGroupRound = Math.max(0, ...fixtures.map(f => f.competitionRound));
   // Reserve dates without predicting qualifiers. Slots are populated only by real standings/results.
-  let count = isD ? 64 : format.qualify === "leaders-best-second" || format.qualify === "cearense" ? 4 : 8;
+  let count = isD ? 64 : format.qualify === "leaders-best-second" || format.qualify === "cearense" || format.qualify === "top-four" ? 4 : 8;
   let round = lastGroupRound;
   if (format.qualify === "cearense") {
     for (let r = 1; r <= 3; r++) for (let tie = 0; tie < 3; tie++) fixtures.push({ ...base, id: `${season}:${competitionId}:second:${r}:${tie}`, stage: "second-groups", tieIndex: tie, competitionRound: round+r, calendarRound: 0, roundLabel: `2ª fase · ${r}ª rodada`, homeClubId: `pending:${competitionId}:second:${r}:${tie}:h`, awayClubId: `pending:${competitionId}:second:${r}:${tie}:a`, home: "A definir", away: "A definir", status: "locked" });
