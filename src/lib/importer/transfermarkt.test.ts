@@ -51,10 +51,15 @@ it("fails closed for unknown, unapproved or mismatched club links", () => {
   expect(() => applyTransfermarktSnapshot(database, snapshot, [], { registered: { approved: true, transfermarktId: "123" } })).toThrow(/Unapproved/);
 });
 
-it("rejects duplicate players, broken contracts and incomplete rosters without mutating the database", () => {
+it("deduplicates repeated players but still rejects incomplete rosters", () => {
   const { database, catalog, links, snapshot } = fixture();
   snapshot.clubs[0].players[1].id = snapshot.clubs[0].players[0].id;
-  expect(() => applyTransfermarktSnapshot(database, snapshot, catalog, links)).toThrow(/Duplicate/);
+  const imported = applyTransfermarktSnapshot(database, snapshot, catalog, links);
+  const club = imported.clubs.find(item => item.transfermarkt?.id === snapshot.clubs[0].id)!;
+  const players = imported.players.filter(player => player.clubId === club.id);
+  const external = players.map(player => player.transfermarkt?.id);
+  expect(new Set(external).size).toBe(external.length);
+  expect(players).toHaveLength(snapshot.clubs[0].players.length - 1);
   snapshot.clubs[0].players = [];
   expect(() => applyTransfermarktSnapshot(database, snapshot, catalog, links)).toThrow();
   expect(transfermarktSnapshotSchema.safeParse({ version: 4 }).success).toBe(false);

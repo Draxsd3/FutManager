@@ -1,5 +1,5 @@
 import { expect, it, vi } from "vitest";
-import { normalizeLiveClub, collectNationalSnapshot, liveRequestSchema, type LiveCheckpoint, type LiveRequest } from "./transfermarkt-live";
+import { normalizeLiveClub, normalizeLivePlayer, collectNationalSnapshot, liveRequestSchema, type LiveCheckpoint, type LiveRequest } from "./transfermarkt-live";
 import { applyTransfermarktSnapshot } from "./transfermarkt";
 import { allCompetitionIds, allSourceCountryNames, brazil2026Competitions, importRegions, regionForCompetition, southAmerica2026Competitions } from "./transfermarkt-regions";
 
@@ -97,6 +97,30 @@ it("ignora clube sem elenco utilizável na fonte em vez de bloquear a coleta con
   });
   await collectNationalSnapshot({ region: "south-america", request: resume, load: async () => saved });
   expect(resume.mock.calls.some(([body]) => body.action === "club" && body.club === "900000")).toBe(false);
+});
+
+it("mantém um jogador transferido apenas no clube atual informado pela fonte", () => {
+  const base = { version: 2 as const, seasonId: "2026", generatedAt: "2026-11-30T12:00:00Z" };
+  const argentina = { ...roster("700", "Argentina"), competitionId: "ARG1", division: "Sem divisão nacional" as const, country: "Argentina", level: 14 };
+  const uruguay = { ...roster("701", "Uruguay"), competitionId: "URU1", division: "Sem divisão nacional" as const, country: "Uruguai", level: 14 };
+  const moved = argentina.players[0];
+  uruguay.players = uruguay.players.map((player, index) => index === 0
+    ? { ...player, id: moved.id, name: moved.name, currentClub: argentina.name }
+    : player);
+  const snapshot = { ...base, competitions: [
+    { id: "ARG1", name: "A", division: "Sem divisão nacional" as const, seasonId: "2025", country: "Argentina", level: 14 },
+    { id: "URU1", name: "U", division: "Sem divisão nacional" as const, seasonId: "2025", country: "Uruguai", level: 14 },
+  ], clubs: [argentina, uruguay] };
+  const imported = applyTransfermarktSnapshot({ clubs: [], players: [] }, snapshot, [], {}, { allowIncompleteRosters: true });
+  expect(imported.players).toHaveLength(21);
+  const uru = imported.clubs.find(club => club.transfermarkt?.id === "701")!;
+  expect(imported.players.filter(player => player.clubId === uru.id)).toHaveLength(10);
+  expect(imported.players.some(player => player.transfermarkt?.id === moved.id && player.clubId === uru.id)).toBe(false);
+});
+
+it("preserva o clube atual do jogador ao normalizar o elenco", () => {
+  const player = normalizeLivePlayer({ id: "1", name: "Jogador", position: "Goalkeeper", dateOfBirth: "2000-01-01", currentClub: "Club 700" }, "Club 700", "2026-11-30T12:00:00Z");
+  expect(player).toMatchObject({ currentClub: "Club 700" });
 });
 
 it("coleta cada clube uma única vez e aplica país/nível do manifesto sem divisão nacional", async () => {

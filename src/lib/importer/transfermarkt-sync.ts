@@ -67,6 +67,6 @@ export async function prepareLiveTransfermarktSync(database: EditorDatabase, use
     },
   });
   const [{ default: catalog }, { default: links }] = await Promise.all([import("@/data/brazil-clubs.json"), import("../../../scripts/transfermarkt/clubs.json")]);
-  const updated = applyTransfermarktSnapshot(database, snapshot, catalog, links);
+  const updated = applyTransfermarktSnapshot(database, snapshot, catalog, links, { allowIncompleteRosters: region !== "brazil" });
   return { database: updated, clubs: snapshot.clubs.length, players: snapshot.clubs.reduce((sum, club) => sum + club.players.length, 0), collectedAt: snapshot.generatedAt! };
 }

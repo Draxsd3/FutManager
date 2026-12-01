@@ -21,7 +21,7 @@ const playerSchema = z.object({
   positionEstimated: z.boolean().optional(),
   manualCorrection: z.object({ fields: z.array(z.string()), correctedAt: z.iso.datetime({ offset: true }) }).optional(),
   photoUrl: z.string().max(2048).optional(),
-  id: numericId, name: z.string().trim().min(1).max(250), dateOfBirth: z.iso.date().nullable().optional(),
+  id: numericId, name: z.string().trim().min(1).max(250), dateOfBirth: z.iso.date().nullable().optional(), currentClub: z.string().trim().min(1).max(250).optional(),
   age: z.number().int().min(14).max(65), position: z.enum(["G", "L", "Z", "M", "A"]),
   shirtNumber: z.number().int().min(1).max(999).nullable(),
   foot: z.enum(["E", "D", "A"]).nullable(),
@@ -61,6 +61,31 @@ export function applyTransfermarktSnapshot(
   const snapshot = transfermarktSnapshotSchema.parse(input);
   if (!snapshot.clubs.length) return database;
   if (!snapshot.generatedAt) throw new Error("Missing snapshot collection date");
+  // A fonte repete no elenco de 2025 jogadores que se transferiram no meio da temporada.
+  // Cada jogador fica só no clube atual informado pela fonte; sem essa indicação, no primeiro.
+  const currentClubByPlayer = new Map<string, string>();
+  const occurrences = new Map<string, { source: string; name: string; shortName?: string }[]>();
+  for (const incoming of snapshot.clubs) for (const player of incoming.players) {
+    if (player.currentClub) currentClubByPlayer.set(player.id, player.currentClub);
+    occurrences.set(player.id, [...(occurrences.get(player.id) ?? []), { source: incoming.source, name: incoming.name, shortName: incoming.shortName }]);
+  }
+  const ownerByPlayer = new Map<string, string>();
+  for (const [playerId, clubs] of occurrences) {
+    if (clubs.length === 1) { ownerByPlayer.set(playerId, clubs[0].source); continue; }
+    const current = currentClubByPlayer.get(playerId);
+    const preferred = current
+      ? clubs.find(club => normalizeName(club.name) === normalizeName(current) || (club.shortName !== undefined && normalizeName(club.shortName) === normalizeName(current)))
+      : undefined;
+    ownerByPlayer.set(playerId, (preferred ?? clubs[0]).source);
+  }
+  for (const incoming of snapshot.clubs) {
+    const seen = new Set<string>();
+    incoming.players = incoming.players.filter(player => {
+      if (ownerByPlayer.get(player.id) !== incoming.source || seen.has(player.id)) return false;
+      seen.add(player.id);
+      return true;
+    });
+  }
   const updates = new Map<string, z.infer<typeof clubSchema>>();
   const clubIds = new Set<string>(), playerIds = new Set<string>();
   for (const incoming of snapshot.clubs) {
