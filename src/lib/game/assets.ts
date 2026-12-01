@@ -1,5 +1,15 @@
 import importedAssets from "@/data/brazil-assets.json";
+import brasfootKits from "@/data/brasfoot-kits.json";
 const imported: Record<string, {slug: string; crest: boolean; kits: number[]}> = importedAssets;
+type BrasfootKitEntry = { slug: string; kit1?: boolean; kit2?: boolean; kit3?: boolean; crest?: boolean; crestMini?: boolean };
+const brasfoot: Record<string, BrasfootKitEntry> = brasfootKits as Record<string, BrasfootKitEntry>;
+const normalizeBrasfoot = (s: string) => s.normalize("NFD").replace(/\p{Diacritic}/gu, "").toLowerCase().replace(/[^a-z0-9]/g, "");
+const brasfootByNormalized = new Map(Object.values(brasfoot).map((entry) => [normalizeBrasfoot((entry as BrasfootKitEntry & {name?: string}).name ?? ""), entry]));
+// also index by manifest keys (club names)
+for (const [name, entry] of Object.entries(brasfoot)) brasfootByNormalized.set(normalizeBrasfoot(name), entry);
+function brasfootEntry(club: string): BrasfootKitEntry | null {
+  return brasfoot[club] ?? brasfootByNormalized.get(normalizeBrasfoot(canonicalAssetClubName(club))) ?? null;
+}
 const clubSlugs: Record<string, string> = {
   Flamengo: "flamengo",
   Palmeiras: "palmeiras",
@@ -37,16 +47,26 @@ export function clubAssetSlug(club: string) {
 
 export function clubCrestAsset(club: string, mini = false) {
   const canonical = canonicalAssetClubName(club);
-  if (imported[canonical] && !imported[canonical].crest) return null;
-  const slug = clubAssetSlug(canonical);
-  return slug ? `/game-assets/clubs/${slug}/${mini ? "crest-mini" : "crest"}.png` : null;
+  if (!(imported[canonical] && !imported[canonical].crest)) {
+    const slug = clubAssetSlug(canonical);
+    if (slug) return `/game-assets/clubs/${slug}/${mini ? "crest-mini" : "crest"}.png`;
+  }
+  const bf = brasfootEntry(canonical);
+  const key = mini ? "crestMini" : "crest";
+  if (bf?.[key]) return `/game-assets/brasfoot-kits/${bf.slug}/${mini ? "crest-mini" : "crest"}.png`;
+  return null;
 }
 
 export function clubKitAsset(club: string, kit: 1 | 2 | 3 = 1) {
   const canonical = canonicalAssetClubName(club);
-  if (imported[canonical] && !imported[canonical].kits.includes(kit)) return null;
-  const slug = clubAssetSlug(canonical);
-  return slug ? `/game-assets/clubs/${slug}/kit-${kit}.png` : null;
+  if (!(imported[canonical] && !imported[canonical].kits.includes(kit))) {
+    const slug = clubAssetSlug(canonical);
+    if (slug) return `/game-assets/clubs/${slug}/kit-${kit}.png`;
+  }
+  const bf = brasfootEntry(canonical);
+  const key = kit === 1 ? "kit1" : kit === 2 ? "kit2" : "kit3";
+  if (bf?.[key]) return `/game-assets/brasfoot-kits/${bf.slug}/kit-${kit}.png`;
+  return null;
 }
 
 const crestIdsByName = new Map<string, string>();

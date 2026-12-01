@@ -1,0 +1,1164 @@
+{
+  "Tigres FC": {
+    "slug": "tigres-col",
+    "name": "Tigres FC",
+    "country": "Colômbia",
+    "kit1": true,
+    "kit2": true,
+    "kit3": true,
+    "crest": true,
+    "crestMini": true
+  },
+  "Lota Schwager": {
+    "slug": "lotaschwager-chi",
+    "name": "Lota Schwager",
+    "country": "Chile",
+    "kit1": true,
+    "crest": true,
+    "crestMini": true
+  },
+  "Caracas FC": {
+    "slug": "caracas-ven",
+    "name": "Caracas FC",
+    "country": "Venezuela",
+    "kit1": true,
+    "crest": true,
+    "crestMini": true
+  },
+  "Defensores de Belgrano": {
+    "slug": "defensoresdebelgrano-arg",
+    "name": "Defensores de Belgrano",
+    "country": "Argentina",
+    "kit1": true,
+    "kit2": true,
+    "crest": true,
+    "crestMini": true
+  },
+  "Sportivo Luqueño": {
+    "slug": "sportivoluqueno-par",
+    "name": "Sportivo Luqueño",
+    "country": "Paraguai",
+    "kit1": true,
+    "kit2": true,
+    "crest": true,
+    "crestMini": true
+  },
+  "Nueva Chicago": {
+    "slug": "nuevachicago-arg",
+    "name": "Nueva Chicago",
+    "country": "Argentina",
+    "kit1": true,
+    "kit2": true,
+    "crest": true,
+    "crestMini": true
+  },
+  "Junior FC": {
+    "slug": "junior-col",
+    "name": "Junior FC",
+    "country": "Colômbia",
+    "kit1": true,
+    "kit2": true,
+    "crest": true,
+    "crestMini": true
+  },
+  "Boca Juniors": {
+    "slug": "bocajuniors-arg",
+    "name": "Boca Juniors",
+    "country": "Argentina",
+    "kit1": true,
+    "kit2": true,
+    "kit3": true,
+    "crest": true,
+    "crestMini": true
+  },
+  "Ayacucho FC": {
+    "slug": "ayacucho-per",
+    "name": "Ayacucho FC",
+    "country": "Peru",
+    "kit1": true,
+    "kit2": true,
+    "crest": true,
+    "crestMini": true
+  },
+  "Vélez Sarsfield": {
+    "slug": "velezsarsfield-arg",
+    "name": "Vélez Sarsfield",
+    "country": "Argentina",
+    "kit1": true,
+    "kit2": true,
+    "kit3": true,
+    "crest": true,
+    "crestMini": true
+  },
+  "Deportes Quindío": {
+    "slug": "deportesquindio-col",
+    "name": "Deportes Quindío",
+    "country": "Colômbia",
+    "kit1": true,
+    "kit2": true,
+    "kit3": true,
+    "crest": true,
+    "crestMini": true
+  },
+  "Albion FC": {
+    "slug": "albion-uru",
+    "name": "Albion FC",
+    "country": "Uruguai",
+    "kit1": true,
+    "crest": true,
+    "crestMini": true
+  },
+  "Juventud": {
+    "slug": "juventud-uru",
+    "name": "Juventud",
+    "country": "Uruguai",
+    "kit1": true,
+    "kit2": true,
+    "crest": true,
+    "crestMini": true
+  },
+  "Club Olimpo": {
+    "slug": "olimpo-arg",
+    "name": "Club Olimpo",
+    "country": "Argentina",
+    "kit1": true,
+    "crest": true,
+    "crestMini": true
+  },
+  "Real Cartagena": {
+    "slug": "realcartagena-col",
+    "name": "Real Cartagena",
+    "country": "Colômbia",
+    "kit1": true,
+    "kit2": true,
+    "kit3": true,
+    "crest": true,
+    "crestMini": true
+  },
+  "Llaneros FC": {
+    "slug": "llaneros-col",
+    "name": "Llaneros FC",
+    "country": "Colômbia",
+    "kit1": true,
+    "kit2": true,
+    "kit3": true,
+    "crest": true,
+    "crestMini": true
+  },
+  "Temperley": {
+    "slug": "temperley-arg",
+    "name": "Temperley",
+    "country": "Argentina",
+    "kit1": true,
+    "kit2": true,
+    "crest": true,
+    "crestMini": true
+  },
+  "Club Cerro Porteño": {
+    "slug": "cerroporteno-par",
+    "name": "Club Cerro Porteño",
+    "country": "Paraguai",
+    "kit1": true,
+    "kit2": true,
+    "kit3": true,
+    "crest": true,
+    "crestMini": true
+  },
+  "Miramar Misiones": {
+    "slug": "miramarmisiones-uru",
+    "name": "Miramar Misiones",
+    "country": "Uruguai",
+    "kit1": true,
+    "crest": true,
+    "crestMini": true
+  },
+  "Club Always Ready": {
+    "slug": "alwaysready-bol",
+    "name": "Club Always Ready",
+    "country": "Bolívia",
+    "kit1": true,
+    "kit2": true,
+    "kit3": true,
+    "crest": true,
+    "crestMini": true
+  },
+  "Aragua FC": {
+    "slug": "aragua-ven",
+    "name": "Aragua FC",
+    "country": "Venezuela",
+    "kit1": true,
+    "crest": true,
+    "crestMini": true
+  },
+  "Los Andes": {
+    "slug": "losandes-arg",
+    "name": "Los Andes",
+    "country": "Argentina",
+    "kit1": true,
+    "crest": true,
+    "crestMini": true
+  },
+  "Agropecuario": {
+    "slug": "agropecuario-arg",
+    "name": "Agropecuario",
+    "country": "Argentina",
+    "kit1": true,
+    "kit2": true,
+    "crest": true,
+    "crestMini": true
+  },
+  "Patronato": {
+    "slug": "patronato-arg",
+    "name": "Patronato",
+    "country": "Argentina",
+    "kit1": true,
+    "kit2": true,
+    "crest": true,
+    "crestMini": true
+  },
+  "Quilmes AC": {
+    "slug": "quilmes-arg",
+    "name": "Quilmes AC",
+    "country": "Argentina",
+    "kit1": true,
+    "kit2": true,
+    "crest": true,
+    "crestMini": true
+  },
+  "Talleres": {
+    "slug": "talleres-arg",
+    "name": "Talleres",
+    "country": "Argentina",
+    "kit1": true,
+    "kit2": true,
+    "kit3": true,
+    "crest": true,
+    "crestMini": true
+  },
+  "Rosario Central": {
+    "slug": "rosariocentral-arg",
+    "name": "Rosario Central",
+    "country": "Argentina",
+    "kit1": true,
+    "kit2": true,
+    "crest": true,
+    "crestMini": true
+  },
+  "Lanús": {
+    "slug": "lanus-arg",
+    "name": "Lanús",
+    "country": "Argentina",
+    "kit1": true,
+    "kit2": true,
+    "kit3": true,
+    "crest": true,
+    "crestMini": true
+  },
+  "River Plate": {
+    "slug": "riverplate-arg",
+    "name": "River Plate",
+    "country": "Argentina",
+    "kit1": true,
+    "kit2": true,
+    "kit3": true,
+    "crest": true,
+    "crestMini": true
+  },
+  "Huracán": {
+    "slug": "huracan-arg",
+    "name": "Huracán",
+    "country": "Argentina",
+    "kit1": true,
+    "kit2": true,
+    "kit3": true,
+    "crest": true,
+    "crestMini": true
+  },
+  "Colón": {
+    "slug": "colon-arg",
+    "name": "Colón",
+    "country": "Argentina",
+    "kit1": true,
+    "kit2": true,
+    "kit3": true,
+    "crest": true,
+    "crestMini": true
+  },
+  "Banfield": {
+    "slug": "banfield-arg",
+    "name": "Banfield",
+    "country": "Argentina",
+    "kit1": true,
+    "kit2": true,
+    "kit3": true,
+    "crest": true,
+    "crestMini": true
+  },
+  "Barracas Central": {
+    "slug": "barracascentral-arg",
+    "name": "Barracas Central",
+    "country": "Argentina",
+    "kit1": true,
+    "kit2": true,
+    "kit3": true,
+    "crest": true,
+    "crestMini": true
+  },
+  "Aldosivi": {
+    "slug": "aldosivi-arg",
+    "name": "Aldosivi",
+    "country": "Argentina",
+    "kit1": true,
+    "kit2": true,
+    "crest": true,
+    "crestMini": true
+  },
+  "Independiente": {
+    "slug": "independiente-arg",
+    "name": "Independiente",
+    "country": "Argentina",
+    "kit1": true,
+    "kit2": true,
+    "kit3": true,
+    "crest": true,
+    "crestMini": true
+  },
+  "Deportivo Madryn": {
+    "slug": "deportivomadryn-arg",
+    "name": "Deportivo Madryn",
+    "country": "Argentina",
+    "kit1": true,
+    "crest": true,
+    "crestMini": true
+  },
+  "Club Ferro Carril Oeste": {
+    "slug": "ferrocarriloeste-arg",
+    "name": "Club Ferro Carril Oeste",
+    "country": "Argentina",
+    "kit1": true,
+    "crest": true,
+    "crestMini": true
+  },
+  "Club Deportivo Morón": {
+    "slug": "deportivomoron-arg",
+    "name": "Club Deportivo Morón",
+    "country": "Argentina",
+    "kit1": true,
+    "kit2": true,
+    "crest": true,
+    "crestMini": true
+  },
+  "Club Almirante Brown": {
+    "slug": "almirantebrown-arg",
+    "name": "Club Almirante Brown",
+    "country": "Argentina",
+    "kit1": true,
+    "crest": true,
+    "crestMini": true
+  },
+  "O'Higgins": {
+    "slug": "ohiggins-chi",
+    "name": "O'Higgins",
+    "country": "Chile",
+    "kit1": true,
+    "kit2": true,
+    "kit3": true,
+    "crest": true,
+    "crestMini": true
+  },
+  "Curicó Unido": {
+    "slug": "curicounido-chi",
+    "name": "Curicó Unido",
+    "country": "Chile",
+    "kit1": true,
+    "kit2": true,
+    "kit3": true,
+    "crest": true,
+    "crestMini": true
+  },
+  "Trujillanos FC": {
+    "slug": "trujillanos-ven",
+    "name": "Trujillanos FC",
+    "country": "Venezuela",
+    "kit1": true,
+    "crest": true,
+    "crestMini": true
+  },
+  "Nacional Potosí": {
+    "slug": "nacionalpotosi-bol",
+    "name": "Nacional Potosí",
+    "country": "Bolívia",
+    "kit1": true,
+    "kit2": true,
+    "crest": true,
+    "crestMini": true
+  },
+  "All Boys": {
+    "slug": "allboys-arg",
+    "name": "All Boys",
+    "country": "Argentina",
+    "kit1": true,
+    "kit2": true,
+    "crest": true,
+    "crestMini": true
+  },
+  "San Miguel": {
+    "slug": "sanmiguel-arg",
+    "name": "San Miguel",
+    "country": "Argentina",
+    "kit1": true,
+    "crest": true,
+    "crestMini": true
+  },
+  "Club Almagro": {
+    "slug": "almagro-arg",
+    "name": "Club Almagro",
+    "country": "Argentina",
+    "kit1": true,
+    "kit2": true,
+    "crest": true,
+    "crestMini": true
+  },
+  "Unión Huaral": {
+    "slug": "unionhuaral-per",
+    "name": "Unión Huaral",
+    "country": "Peru",
+    "kit1": true,
+    "crest": true,
+    "crestMini": true
+  },
+  "Alianza FC": {
+    "slug": "alianza-col",
+    "name": "Alianza FC",
+    "country": "Colômbia",
+    "kit1": true,
+    "kit2": true,
+    "kit3": true,
+    "crest": true,
+    "crestMini": true
+  },
+  "Magallanes": {
+    "slug": "magallanes-chi",
+    "name": "Magallanes",
+    "country": "Chile",
+    "kit1": true,
+    "kit2": true,
+    "crest": true,
+    "crestMini": true
+  },
+  "Colegiales": {
+    "slug": "colegiales-arg",
+    "name": "Colegiales",
+    "country": "Argentina",
+    "kit1": true,
+    "crest": true,
+    "crestMini": true
+  },
+  "Ureña SC": {
+    "slug": "urena-ven",
+    "name": "Ureña SC",
+    "country": "Venezuela",
+    "kit1": true,
+    "crest": true,
+    "crestMini": true
+  },
+  "Central Norte": {
+    "slug": "centralnorte-arg",
+    "name": "Central Norte",
+    "country": "Argentina",
+    "kit1": true,
+    "crest": true,
+    "crestMini": true
+  },
+  "Ferrocarril Midland": {
+    "slug": "ferrocarrilmidland-arg",
+    "name": "Ferrocarril Midland",
+    "country": "Argentina",
+    "kit1": true,
+    "crest": true,
+    "crestMini": true
+  },
+  "Acassuso": {
+    "slug": "acassuso-arg",
+    "name": "Acassuso",
+    "country": "Argentina",
+    "kit1": true,
+    "crest": true,
+    "crestMini": true
+  },
+  "Chaco For Ever": {
+    "slug": "chacoforever-arg",
+    "name": "Chaco For Ever",
+    "country": "Argentina",
+    "kit1": true,
+    "crest": true,
+    "crestMini": true
+  },
+  "Coquimbo Unido": {
+    "slug": "coquimbounido-chi",
+    "name": "Coquimbo Unido",
+    "country": "Chile",
+    "kit1": true,
+    "kit2": true,
+    "kit3": true,
+    "crest": true,
+    "crestMini": true
+  },
+  "Palestino": {
+    "slug": "palestino-chi",
+    "name": "Palestino",
+    "country": "Chile",
+    "kit1": true,
+    "kit2": true,
+    "kit3": true,
+    "crest": true,
+    "crestMini": true
+  },
+  "Universidad Católica": {
+    "slug": "universidadcatolica-chi",
+    "name": "Universidad Católica",
+    "country": "Chile",
+    "kit1": true,
+    "kit2": true,
+    "kit3": true,
+    "crest": true,
+    "crestMini": true
+  },
+  "Club The Strongest": {
+    "slug": "thestrongest-bol",
+    "name": "Club The Strongest",
+    "country": "Bolívia",
+    "kit1": true,
+    "kit2": true,
+    "kit3": true,
+    "crest": true,
+    "crestMini": true
+  },
+  "Colo-Colo": {
+    "slug": "colocolo-chi",
+    "name": "Colo-Colo",
+    "country": "Chile",
+    "kit1": true,
+    "kit2": true,
+    "kit3": true,
+    "crest": true,
+    "crestMini": true
+  },
+  "Unión La Calera": {
+    "slug": "unionlacalera-chi",
+    "name": "Unión La Calera",
+    "country": "Chile",
+    "kit1": true,
+    "kit2": true,
+    "crest": true,
+    "crestMini": true
+  },
+  "Unión San Felipe": {
+    "slug": "unionsanfelipe-chi",
+    "name": "Unión San Felipe",
+    "country": "Chile",
+    "kit1": true,
+    "kit2": true,
+    "crest": true,
+    "crestMini": true
+  },
+  "Santiago Morning": {
+    "slug": "santiagomorning-chi",
+    "name": "Santiago Morning",
+    "country": "Chile",
+    "kit1": true,
+    "kit2": true,
+    "crest": true,
+    "crestMini": true
+  },
+  "Unión Española": {
+    "slug": "unionespanola-chi",
+    "name": "Unión Española",
+    "country": "Chile",
+    "kit1": true,
+    "kit2": true,
+    "crest": true,
+    "crestMini": true
+  },
+  "Club Deportes Iquique": {
+    "slug": "deportesiquique-chi",
+    "name": "Club Deportes Iquique",
+    "country": "Chile",
+    "kit1": true,
+    "kit2": true,
+    "crest": true,
+    "crestMini": true
+  },
+  "Cobresal": {
+    "slug": "cobresal-chi",
+    "name": "Cobresal",
+    "country": "Chile",
+    "kit1": true,
+    "kit2": true,
+    "kit3": true,
+    "crest": true,
+    "crestMini": true
+  },
+  "Deportes Copiapó": {
+    "slug": "deportescopiapo-chi",
+    "name": "Deportes Copiapó",
+    "country": "Chile",
+    "kit2": true
+  },
+  "Cobreloa": {
+    "slug": "cobreloa-chi",
+    "name": "Cobreloa",
+    "country": "Chile",
+    "kit1": true,
+    "kit2": true,
+    "crest": true,
+    "crestMini": true
+  },
+  "Puerto Montt": {
+    "slug": "puertomontt-chi",
+    "name": "Puerto Montt",
+    "country": "Chile",
+    "kit1": true,
+    "kit2": true,
+    "crest": true,
+    "crestMini": true
+  },
+  "Huachipato FC": {
+    "slug": "huachipato-chi",
+    "name": "Huachipato FC",
+    "country": "Chile",
+    "kit1": true,
+    "kit2": true,
+    "crest": true,
+    "crestMini": true
+  },
+  "Deportivo Cali": {
+    "slug": "deportivocali-col",
+    "name": "Deportivo Cali",
+    "country": "Colômbia",
+    "kit1": true,
+    "kit2": true,
+    "kit3": true,
+    "crest": true,
+    "crestMini": true
+  },
+  "Deportes Tolima": {
+    "slug": "deportestolima-col",
+    "name": "Deportes Tolima",
+    "country": "Colômbia",
+    "kit1": true,
+    "kit2": true,
+    "kit3": true,
+    "crest": true,
+    "crestMini": true
+  },
+  "Envigado FC": {
+    "slug": "envigado-col",
+    "name": "Envigado FC",
+    "country": "Colômbia",
+    "kit1": true,
+    "kit2": true,
+    "kit3": true,
+    "crest": true,
+    "crestMini": true
+  },
+  "Deportivo Pereira": {
+    "slug": "deportivopereira-col",
+    "name": "Deportivo Pereira",
+    "country": "Colômbia",
+    "kit1": true,
+    "kit2": true,
+    "crest": true,
+    "crestMini": true
+  },
+  "Real San Joaquín": {
+    "slug": "realsanjoaquin-chi",
+    "name": "Real San Joaquín",
+    "country": "Chile",
+    "kit1": true,
+    "crest": true,
+    "crestMini": true
+  },
+  "Once Caldas": {
+    "slug": "oncecaldas-col",
+    "name": "Once Caldas",
+    "country": "Colômbia",
+    "kit1": true,
+    "kit2": true,
+    "kit3": true,
+    "crest": true,
+    "crestMini": true
+  },
+  "Club Sporting Cristal": {
+    "slug": "sportingcristal-per",
+    "name": "Club Sporting Cristal",
+    "country": "Peru",
+    "kit1": true,
+    "kit2": true,
+    "crest": true,
+    "crestMini": true
+  },
+  "Club Olimpia": {
+    "slug": "olimpia-par",
+    "name": "Club Olimpia",
+    "country": "Paraguai",
+    "kit1": true,
+    "kit2": true,
+    "kit3": true,
+    "crest": true,
+    "crestMini": true
+  },
+  "Club Sportivo Trinidense": {
+    "slug": "sportivotrinidense-par",
+    "name": "Club Sportivo Trinidense",
+    "country": "Paraguai",
+    "kit1": true,
+    "kit2": true,
+    "kit3": true,
+    "crest": true,
+    "crestMini": true
+  },
+  "Club Rubio Ñu": {
+    "slug": "rubionu-par",
+    "name": "Club Rubio Ñu",
+    "country": "Paraguai",
+    "kit1": true,
+    "crest": true,
+    "crestMini": true
+  },
+  "Deportivo Capiatá": {
+    "slug": "deportivocapiata-par",
+    "name": "Deportivo Capiatá",
+    "country": "Paraguai",
+    "kit1": true,
+    "crest": true,
+    "crestMini": true
+  },
+  "Club Cienciano": {
+    "slug": "cienciano-per",
+    "name": "Club Cienciano",
+    "country": "Peru",
+    "kit1": true,
+    "kit2": true,
+    "kit3": true,
+    "crest": true,
+    "crestMini": true
+  },
+  "Pirata FC": {
+    "slug": "pirata-per",
+    "name": "Pirata FC",
+    "country": "Peru",
+    "kit1": true,
+    "crest": true,
+    "crestMini": true
+  },
+  "Comerciantes FC": {
+    "slug": "comerciantes-per",
+    "name": "Comerciantes FC",
+    "country": "Peru",
+    "kit1": true,
+    "crest": true,
+    "crestMini": true
+  },
+  "Club Atlético Grau": {
+    "slug": "atleticograu-per",
+    "name": "Club Atlético Grau",
+    "country": "Peru",
+    "kit1": true,
+    "kit2": true,
+    "crest": true,
+    "crestMini": true
+  },
+  "Club Alianza Lima": {
+    "slug": "alianzalima-per",
+    "name": "Club Alianza Lima",
+    "country": "Peru",
+    "kit1": true,
+    "kit2": true,
+    "crest": true,
+    "crestMini": true
+  },
+  "Peñarol": {
+    "slug": "penarol-uru",
+    "name": "Peñarol",
+    "country": "Uruguai",
+    "kit1": true,
+    "kit2": true,
+    "kit3": true,
+    "crest": true,
+    "crestMini": true
+  },
+  "Club Nacional": {
+    "slug": "nacional-uru",
+    "name": "Club Nacional",
+    "country": "Uruguai",
+    "kit1": true,
+    "kit2": true,
+    "kit3": true,
+    "crest": true,
+    "crestMini": true
+  },
+  "Club Plaza Colonia": {
+    "slug": "plazacolonia-uru",
+    "name": "Club Plaza Colonia",
+    "country": "Uruguai",
+    "kit1": true,
+    "kit2": true,
+    "crest": true,
+    "crestMini": true
+  },
+  "Danubio FC": {
+    "slug": "danubio-uru",
+    "name": "Danubio FC",
+    "country": "Uruguai",
+    "kit1": true,
+    "kit2": true,
+    "kit3": true,
+    "crest": true,
+    "crestMini": true
+  },
+  "Rentistas": {
+    "slug": "rentistas-uru",
+    "name": "Rentistas",
+    "country": "Uruguai",
+    "kit1": true,
+    "kit2": true,
+    "crest": true,
+    "crestMini": true
+  },
+  "Cerro Largo FC": {
+    "slug": "cerrolargo-uru",
+    "name": "Cerro Largo FC",
+    "country": "Uruguai",
+    "kit1": true,
+    "kit2": true,
+    "kit3": true,
+    "crest": true,
+    "crestMini": true
+  },
+  "Central Español FC": {
+    "slug": "centralespanol-uru",
+    "name": "Central Español FC",
+    "country": "Uruguai",
+    "kit1": true,
+    "crest": true,
+    "crestMini": true
+  },
+  "Progreso": {
+    "slug": "progreso-uru",
+    "name": "Progreso",
+    "country": "Uruguai",
+    "kit1": true,
+    "kit2": true,
+    "crest": true,
+    "crestMini": true
+  },
+  "Fénix": {
+    "slug": "fenix-uru",
+    "name": "Fénix",
+    "country": "Uruguai",
+    "kit1": true,
+    "kit2": true,
+    "kit3": true,
+    "crest": true,
+    "crestMini": true
+  },
+  "Dynamo Puerto FC": {
+    "slug": "dynamopuerto-ven",
+    "name": "Dynamo Puerto FC",
+    "country": "Venezuela",
+    "kit1": true,
+    "crest": true,
+    "crestMini": true
+  },
+  "Rampla Juniors FC": {
+    "slug": "ramplajuniors-uru",
+    "name": "Rampla Juniors FC",
+    "country": "Uruguai",
+    "kit1": true,
+    "kit2": true,
+    "crest": true,
+    "crestMini": true
+  },
+  "Huracán FC": {
+    "slug": "huracan-uru",
+    "name": "Huracán FC",
+    "country": "Uruguai",
+    "kit1": true,
+    "crest": true,
+    "crestMini": true
+  },
+  "Estudiantes": {
+    "slug": "estudiantes-arg",
+    "name": "Estudiantes",
+    "country": "Argentina",
+    "kit1": true
+  },
+  "Carabobo FC": {
+    "slug": "carabobo-ven",
+    "name": "Carabobo FC",
+    "country": "Venezuela",
+    "kit1": true,
+    "crest": true,
+    "crestMini": true
+  },
+  "Atlanta": {
+    "slug": "atlanta-arg",
+    "name": "Atlanta",
+    "country": "Argentina",
+    "kit1": true,
+    "kit2": true,
+    "crest": true,
+    "crestMini": true
+  },
+  "Portuguesa FC": {
+    "slug": "portuguesa-ven",
+    "name": "Portuguesa FC",
+    "country": "Venezuela",
+    "kit1": true,
+    "crest": true,
+    "crestMini": true
+  },
+  "Zamora FC": {
+    "slug": "zamora-ven",
+    "name": "Zamora FC",
+    "country": "Venezuela",
+    "kit1": true,
+    "crest": true,
+    "crestMini": true
+  },
+  "Club Aurora": {
+    "slug": "clubaurora-bol",
+    "name": "Club Aurora",
+    "country": "Bolívia",
+    "kit1": true,
+    "kit2": true,
+    "kit3": true,
+    "crest": true,
+    "crestMini": true
+  },
+  "Club Deportivo Armenio": {
+    "slug": "deportivoarmenio-arg",
+    "name": "Club Deportivo Armenio",
+    "country": "Argentina",
+    "kit1": true,
+    "crest": true,
+    "crestMini": true
+  },
+  "Club Sportivo Barracas": {
+    "slug": "sportivobarracas-arg",
+    "name": "Club Sportivo Barracas",
+    "country": "Argentina",
+    "kit1": true,
+    "crest": true,
+    "crestMini": true
+  },
+  "General Velásquez": {
+    "slug": "generalvelasquez-chi",
+    "name": "General Velásquez",
+    "country": "Chile",
+    "kit1": true,
+    "crest": true,
+    "crestMini": true
+  },
+  "Barranquilla FC": {
+    "slug": "barranquilla-col",
+    "name": "Barranquilla FC",
+    "country": "Colômbia",
+    "kit1": true,
+    "kit2": true,
+    "crest": true,
+    "crestMini": true
+  },
+  "Leones FC": {
+    "slug": "leones-col",
+    "name": "Leones FC",
+    "country": "Colômbia",
+    "kit1": true,
+    "kit2": true,
+    "crest": true,
+    "crestMini": true
+  },
+  "Atlético FC": {
+    "slug": "atletico-col",
+    "name": "Atlético FC",
+    "country": "Colômbia",
+    "kit1": true,
+    "kit2": true,
+    "kit3": true,
+    "crest": true,
+    "crestMini": true
+  },
+  "Bogotá FC": {
+    "slug": "bogota-col",
+    "name": "Bogotá FC",
+    "country": "Colômbia",
+    "kit1": true,
+    "kit2": true,
+    "crest": true,
+    "crestMini": true
+  },
+  "Orsomarso SC": {
+    "slug": "orsomarso-col",
+    "name": "Orsomarso SC",
+    "country": "Colômbia",
+    "kit1": true,
+    "kit2": true,
+    "kit3": true,
+    "crest": true,
+    "crestMini": true
+  },
+  "Deportivo Coopsol": {
+    "slug": "deportivocoopsol-per",
+    "name": "Deportivo Coopsol",
+    "country": "Peru",
+    "kit1": true,
+    "crest": true,
+    "crestMini": true
+  },
+  "Guaireña FC": {
+    "slug": "guairena-par",
+    "name": "Guaireña FC",
+    "country": "Paraguai",
+    "kit1": true,
+    "kit2": true,
+    "kit3": true,
+    "crest": true,
+    "crestMini": true
+  },
+  "Club Juan Aurich": {
+    "slug": "juanaurich-per",
+    "name": "Club Juan Aurich",
+    "country": "Peru",
+    "kit1": true,
+    "crest": true,
+    "crestMini": true
+  },
+  "Deportivo Lara": {
+    "slug": "deportivolara-ven",
+    "name": "Deportivo Lara",
+    "country": "Venezuela",
+    "kit1": true,
+    "crest": true,
+    "crestMini": true
+  },
+  "Tacuarembó FC": {
+    "slug": "tacuarembo-uru",
+    "name": "Tacuarembó FC",
+    "country": "Uruguai",
+    "kit1": true,
+    "crest": true,
+    "crestMini": true
+  },
+  "Club Oriental": {
+    "slug": "oriental-uru",
+    "name": "Club Oriental",
+    "country": "Uruguai",
+    "kit1": true,
+    "crest": true,
+    "crestMini": true
+  },
+  "Metropolitanos FC": {
+    "slug": "metropolitanos-ven",
+    "name": "Metropolitanos FC",
+    "country": "Venezuela",
+    "kit1": true,
+    "crest": true,
+    "crestMini": true
+  },
+  "Bella Vista": {
+    "slug": "bellavista-uru",
+    "name": "Bella Vista",
+    "country": "Uruguai",
+    "crest": true,
+    "crestMini": true
+  },
+  "Yaracuyanos FC": {
+    "slug": "yaracuyanos-ven",
+    "name": "Yaracuyanos FC",
+    "country": "Venezuela",
+    "kit1": true,
+    "crest": true,
+    "crestMini": true
+  },
+  "Cerrito": {
+    "slug": "cerrito-uru",
+    "name": "Cerrito",
+    "country": "Uruguai",
+    "kit1": true,
+    "crest": true,
+    "crestMini": true
+  },
+  "Real Frontera SC": {
+    "slug": "realfrontera-ven",
+    "name": "Real Frontera SC",
+    "country": "Venezuela",
+    "kit1": true,
+    "crest": true,
+    "crestMini": true
+  },
+  "Unión Magdalena": {
+    "slug": "unionmagdalena-col",
+    "name": "Unión Magdalena",
+    "country": "Colômbia",
+    "kit1": true,
+    "kit2": true,
+    "kit3": true,
+    "crest": true,
+    "crestMini": true
+  },
+  "Club Guaraní": {
+    "slug": "guarani-par",
+    "name": "Club Guaraní",
+    "country": "Paraguai",
+    "kit1": true,
+    "kit2": true,
+    "crest": true,
+    "crestMini": true
+  },
+  "Everton": {
+    "slug": "everton-chi",
+    "name": "Everton",
+    "country": "Chile",
+    "kit1": true,
+    "kit2": true,
+    "crest": true,
+    "crestMini": true
+  },
+  "San Telmo": {
+    "slug": "santelmo-arg",
+    "name": "San Telmo",
+    "country": "Argentina",
+    "kit1": true,
+    "crest": true,
+    "crestMini": true
+  },
+  "Club Deportivo Maipú": {
+    "slug": "deportivomaipu-arg",
+    "name": "Club Deportivo Maipú",
+    "country": "Argentina",
+    "kit1": true,
+    "crest": true,
+    "crestMini": true
+  },
+  "Boston River": {
+    "slug": "bostonriver-uru",
+    "name": "Boston River",
+    "country": "Uruguai",
+    "kit1": true,
+    "kit2": true,
+    "kit3": true,
+    "crest": true,
+    "crestMini": true
+  },
+  "Ñublense": {
+    "slug": "nublense-chi",
+    "name": "Ñublense",
+    "country": "Chile",
+    "kit1": true,
+    "kit2": true,
+    "kit3": true,
+    "crest": true,
+    "crestMini": true
+  }
+}
