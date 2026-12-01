@@ -33,7 +33,6 @@ importação → Consultar API**.
 | --- | --- |
 | Argentina | ARG1, ARG2, ARCA |
 | Bolívia | BO1A, BVC1 |
-| Brasil | BRA1, BRA2, BRA3, BRA4 |
 | Chile | CLPD, CL2B, CHI3, CH1C |
 | Colômbia | COL1, CO22, COPO |
 | Equador | EC1N, EC2L, ECUP |

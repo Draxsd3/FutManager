@@ -43,7 +43,6 @@ export const brazil2026Competitions: readonly ImportCompetition[] = [
 
 /** 10 federações da CONMEBOL, com ligas e copas principais de 2026. */
 export const southAmerica2026Competitions: readonly ImportCompetition[] = [
-  ...brazil2026Competitions,
   southAmerican("ARG1", "Torneo Apertura", "Argentina", "Argentina", 30, 14),
   southAmerican("ARG2", "Primera Nacional", "Argentina", "Argentina", 36, 8),
   southAmerican("ARCA", "Copa Argentina", "Argentina", "Argentina", 64, 7),
@@ -81,7 +80,7 @@ export const importRegions: Record<ImportRegionId, { label: string; description:
   },
   "south-america": {
     label: "América do Sul — clubes da API (2026)",
-    description: "Clubes das 10 federações da CONMEBOL. Copas e ligas se sobrepõem: cada clube é coletado uma vez. Pode levar horas com a aba aberta.",
+    description: "Clubes das 9 federações da CONMEBOL (exceto Brasil, já cadastrado). Copas e ligas se sobrepõem: cada clube é coletado uma vez. Pode levar horas com a aba aberta.",
     competitions: southAmerica2026Competitions,
     strictMemberCounts: false,
   },

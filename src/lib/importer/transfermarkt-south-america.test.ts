@@ -1,7 +1,7 @@
 import { expect, it, vi } from "vitest";
 import { normalizeLiveClub, collectNationalSnapshot, liveRequestSchema, type LiveCheckpoint, type LiveRequest } from "./transfermarkt-live";
 import { applyTransfermarktSnapshot } from "./transfermarkt";
-import { allCompetitionIds, allSourceCountryNames, importRegions, regionForCompetition, southAmerica2026Competitions } from "./transfermarkt-regions";
+import { allCompetitionIds, allSourceCountryNames, brazil2026Competitions, importRegions, regionForCompetition, southAmerica2026Competitions } from "./transfermarkt-regions";
 
 function roster(clubId: string, countryName: string) {
   return normalizeLiveClub(
@@ -18,7 +18,7 @@ function requestForRegion() {
   return vi.fn(async (body: LiveRequest): Promise<unknown> => {
     if (body.action === "seasons") return { id: body.competition, name: body.competition, seasons: [{ id: "2025", name: "2026" }] };
     if (body.action === "members") {
-      const competition = southAmerica2026Competitions.find(item => item.id === body.competition)!;
+      const competition = southAmerica2026Competitions.find(item => item.id === body.competition) ?? brazil2026Competitions.find(item => item.id === body.competition)!;
       // Copas e ligas do mesmo país compartilham clubes: o primeiro participante
       // de cada competição é sempre o mesmo, para exercitar a deduplicação.
       return { id: body.competition, name: competition.name, seasonId: body.season, clubs: [
@@ -36,8 +36,8 @@ function requestForRegion() {
 
 it("descreve um manifesto sul-americano verificável, sem IDs repetidos", () => {
   const countries = new Set(southAmerica2026Competitions.map(competition => competition.country));
-  expect(countries.size).toBe(10);
-  expect(southAmerica2026Competitions.length).toBeGreaterThan(25);
+  expect(countries.size).toBe(9);
+  expect(southAmerica2026Competitions.length).toBeGreaterThan(20);
   expect(new Set(southAmerica2026Competitions.map(competition => competition.id)).size).toBe(southAmerica2026Competitions.length);
   expect(allCompetitionIds).toContain("ARG1");
   expect(allCompetitionIds).toContain("BRA4");
