@@ -99,15 +99,24 @@ export function normalizeLivePlayer(input: unknown, clubName: string, collectedA
     contractEndsOn: player.contract ?? null, marketValueEur: player.marketValue ?? null };
 }
 
-export function normalizeLiveClub(profileInput: unknown, squadInput: unknown, clubId: string, collectedAt = new Date().toISOString(), options: { allowIncompleteRosters?: boolean; allowedCountries?: readonly string[] } = {}) {
+export function normalizeLiveClub(profileInput: unknown, squadInput: unknown, clubId: string, collectedAt = new Date().toISOString(), options: { allowIncompleteRosters?: boolean; allowedCountries?: readonly string[]; allowUnknownPlayers?: boolean } = {}) {
   const profile = profileSchema.parse(profileInput);
   const squad = z.object({ id: z.string(), updatedAt: z.string().nullable().optional(), players: z.array(rawPlayerSchema).max(200) }).parse(squadInput);
-  if (!options.allowIncompleteRosters && squad.players.length < 11) throw new Error("Elenco com menos de 11 jogadores.");
   if (profile.id !== clubId || squad.id !== clubId) throw new Error("A fonte retornou outro clube.");
   const allowed = options.allowedCountries ?? ["Brazil", "Brasil"];
   const observed = [profile.league?.countryName, profile.stadium?.countryName, profile.addressLine3].filter((country): country is string => typeof country === "string" && country.trim().length > 0);
   if (!observed.some(country => allowed.some(expected => country.trim().localeCompare(expected, undefined, { sensitivity: "base" }) === 0))) throw new Error(options.allowedCountries ? `${profile.name}: país da fonte não está no manifesto da coleta.` : `${profile.name}: país brasileiro não confirmado.`);
-  const players = squad.players.map(player => normalizeLivePlayer(player, profile.name, collectedAt));
+  // Fora do Brasil a fonte frequentemente omite posição/idade de jogadores jovens ou recém-chegados.
+  // Em vez de descartar o clube inteiro, esses jogadores são omitidos do elenco (não são utilizáveis no jogo).
+  const players = squad.players.flatMap(player => {
+    try {
+      return [normalizeLivePlayer(player, profile.name, collectedAt)];
+    } catch (error) {
+      if (options.allowUnknownPlayers && error instanceof Error && error.message.includes("idade/nascimento ou posição")) return [];
+      throw error;
+    }
+  });
+  if (!options.allowIncompleteRosters && players.length < 11) throw new Error("Elenco com menos de 11 jogadores.");
   const states: Record<string, string> = { AC: "Acre", AL: "Alagoas", AP: "Amapá", AM: "Amazonas", BA: "Bahia", CE: "Ceará", DF: "Distrito Federal", ES: "Espírito Santo", GO: "Goiás", MA: "Maranhão", MT: "Mato Grosso", MS: "Mato Grosso do Sul", MG: "Minas Gerais", PA: "Pará", PB: "Paraíba", PR: "Paraná", PE: "Pernambuco", PI: "Piauí", RJ: "Rio de Janeiro", RN: "Rio Grande do Norte", RS: "Rio Grande do Sul", RO: "Rondônia", RR: "Roraima", SC: "Santa Catarina", SP: "São Paulo", SE: "Sergipe", TO: "Tocantins" };
   // Only match explicit "-UF" or "(UF)" tags; bare trailing words like "Ceará SC" mean Sporting Club, not Santa Catarina.
   const suffix = `${profile.shortName ?? ""}`.trim().match(/(?:-\s*|\()([A-Z]{2})\)?$/)?.[1]
@@ -132,7 +141,7 @@ export function normalizeLiveClub(profileInput: unknown, squadInput: unknown, cl
 
 export type ImportProgress = (message: string) => void;
 export type LiveCollectionIssue = { clubId: string; clubName: string; message: string };
-export type LiveCheckpoint = { stagedAt?: string; collectionVersion?: number; region?: ImportRegionId; loanChecks?: string[]; snapshot: TransfermarktSnapshot; members: { id: string; name: string; competitionId: string; expectedPlayerIds?: string[] }[]; issues?: LiveCollectionIssue[]; seedId?: string };
+export type LiveCheckpoint = { stagedAt?: string; collectionVersion?: number; region?: ImportRegionId; loanChecks?: string[]; snapshot: TransfermarktSnapshot; members: { id: string; name: string; competitionId: string; expectedPlayerIds?: string[] }[]; issues?: LiveCollectionIssue[]; skipped?: { clubId: string; clubName: string; reason: string }[]; seedId?: string };
 export type LiveOptions = {
   region?: ImportRegionId;
   enrichLoans?: boolean;
@@ -221,6 +230,7 @@ export async function collectNationalSnapshot(options: LiveOptions) {
   }
   // Rebuild the pending list on every run; older checkpoints need no migration.
   const issues = new Map<string, LiveCollectionIssue>();
+  const skippedIds = new Set((checkpoint.skipped ?? []).map(item => item.clubId));
   const saveProgress = async () => {
     checkpoint!.issues = [...issues.values()];
     await options.save?.(checkpoint!);
@@ -235,6 +245,16 @@ export async function collectNationalSnapshot(options: LiveOptions) {
       options.signal?.throwIfAborted();
       if (club.id !== member.id) throw new Error("Identidade do clube divergente.");
       if (member.expectedPlayerIds?.some(id => !club.players.some(player => player.id === id))) throw new Error("O elenco retornado não contém todos os jogadores do arquivo; revisão necessária.");
+      // Fora do Brasil a fonte lista clubes de copas amadoras sem elenco utilizável.
+      // Eles não entram no catálogo (não formariam time no jogo), mas também não bloqueiam a coleta.
+      if (!manifest.strictMemberCounts && club.players.length < 11) {
+        checkpoint!.skipped = [...(checkpoint!.skipped ?? []).filter(item => item.clubId !== member.id), { clubId: member.id, clubName: member.name, reason: `Elenco indisponível na fonte (${club.players.length} jogador(es)).` }];
+        skippedIds.add(member.id);
+        issues.delete(member.id);
+        progress(`${member.name} ignorado: elenco indisponível na fonte (${club.players.length} jogador(es)). Continuando a coleta…`);
+        await saveProgress();
+        return;
+      }
       checkpoint!.snapshot.clubs.push({ ...club, competitionId: competition.id, division: competition.division, country: competition.country ?? "Brasil", level: competition.level ?? 5 });
       issues.delete(member.id);
     } catch (error) {
@@ -248,7 +268,7 @@ export async function collectNationalSnapshot(options: LiveOptions) {
     await saveProgress();
   };
   for (const member of checkpoint.members) {
-    if (checkpoint.snapshot.clubs.some(club => club.id === member.id)) continue;
+    if (skippedIds.has(member.id) || checkpoint.snapshot.clubs.some(club => club.id === member.id)) continue;
     await collectMember(member);
   }
   // One bounded final pass, only after every remaining club has been attempted.
@@ -292,6 +312,6 @@ export async function collectNationalSnapshot(options: LiveOptions) {
     const details = [...issues.values()].map(issue => `• ${issue.clubName}: ${issue.message}`).join("\n");
     throw new Error(`Coleta concluída com pendências: ${countLabel()} clubes válidos, ${issues.size} clube(s) pendente(s). Os clubes válidos foram salvos para retomar, mas o catálogo ainda não foi alterado.\n${details}\nUse Retomar coleta para tentar somente os clubes pendentes após corrigir os dados na fonte.`);
   }
-  progress(`${countLabel()} clubes coletados. Validando identidades e elencos completos…`);
+  progress(`${countLabel()} clubes coletados.${checkpoint.skipped?.length ? ` ${checkpoint.skipped.length} clube(s) sem elenco na fonte foram ignorados.` : ""} Validando identidades e elencos completos…`);
   return transfermarktSnapshotSchema.parse(checkpoint.snapshot);
 }

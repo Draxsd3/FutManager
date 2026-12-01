@@ -61,6 +61,44 @@ it("aceita clube argentino quando o país está no manifesto, mas não fora dele
   )).toThrow(/manifesto/);
 });
 
+it("omite jogadores sem posição/idade fora do Brasil em vez de descartar o clube inteiro", () => {
+  const player = (id: string, position: string | null) => ({ id, name: `Player ${id}`, position, dateOfBirth: "2000-01-01", age: null, shirtNumber: null, foot: null, marketValue: null, contract: null });
+  const players = [player("800", "Goalkeeper"), ...Array.from({ length: 10 }, (_, i) => player(`80${i + 1}`, "Central Midfield")), player("899", null)];
+  const club = normalizeLiveClub(
+    { id: "800", name: "Club 800", league: { countryName: "Argentina" } },
+    { id: "800", players }, "800", "2026-11-30T12:00:00Z",
+    { allowedCountries: allSourceCountryNames, allowUnknownPlayers: true, allowIncompleteRosters: true },
+  );
+  expect(club.players).toHaveLength(11);
+  expect(club.players.some(item => item.id === "899")).toBe(false);
+  // O Brasil continua exigindo elenco completo: um jogador sem posição barra o clube.
+  expect(() => normalizeLiveClub(
+    { id: "801", name: "Club 801", league: { countryName: "Brazil" } },
+    { id: "801", players }, "801", "2026-11-30T12:00:00Z",
+  )).toThrow(/idade\/nascimento ou posição/);
+});
+
+it("ignora clube sem elenco utilizável na fonte em vez de bloquear a coleta continental", async () => {
+  const base = requestForRegion();
+  const request = vi.fn(async (body: LiveRequest): Promise<unknown> => {
+    if (body.action === "club" && body.club === "900000") return { ...roster("900000", "Argentina"), players: [] };
+    return base(body);
+  });
+  const progress = vi.fn();
+  let saved: LiveCheckpoint | null = null;
+  const empty = await collectNationalSnapshot({ region: "south-america", request, progress, save: async value => { saved = value; } });
+  expect(empty.clubs.some(club => club.id === "900000")).toBe(false);
+  expect(saved!.skipped?.some(item => item.clubId === "900000")).toBe(true);
+  expect(progress.mock.calls.some(([message]) => message.includes("ignorado"))).toBe(true);
+  // Ao retomar o checkpoint salvo, o clube ignorado não é consultado outra vez.
+  const resume = vi.fn(async (body: LiveRequest): Promise<unknown> => {
+    if (body.action === "club" && body.club === "900000") throw new Error("não deveria consultar de novo");
+    return base(body);
+  });
+  await collectNationalSnapshot({ region: "south-america", request: resume, load: async () => saved });
+  expect(resume.mock.calls.some(([body]) => body.action === "club" && body.club === "900000")).toBe(false);
+});
+
 it("coleta cada clube uma única vez e aplica país/nível do manifesto sem divisão nacional", async () => {
   const request = requestForRegion();
   const snapshot = await collectNationalSnapshot({ region: "south-america", request });

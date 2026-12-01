@@ -53,7 +53,11 @@ export async function POST(request: Request) {
         return { ...player, ...fields, ...(fields.dateOfBirth ? { age: null } : {}), manualCorrection: { fields: correctionFields(correction), correctedAt } };
       });
     }
-    return reply(normalizeLiveClub(profile, squad, body.club, new Date().toISOString(), { allowedCountries: allSourceCountryNames }));
+    // No Brasil o elenco precisa estar completo; fora dele a fonte omite posição/idade de alguns jogadores.
+    const country = [profile?.league?.countryName, profile?.stadium?.countryName, profile?.addressLine3]
+      .find((value: unknown): value is string => typeof value === "string" && value.trim().length > 0);
+    const brazilian = typeof country === "string" && ["brazil", "brasil"].includes(country.trim().toLowerCase());
+    return reply(normalizeLiveClub(profile, squad, body.club, new Date().toISOString(), { allowedCountries: allSourceCountryNames, allowUnknownPlayers: !brazilian, allowIncompleteRosters: !brazilian }));
   } catch (error) {
     console.error("Transfermarkt live collection failed", error);
     return reply({ error: error instanceof Error && !error.name.includes("Zod") ? error.message : "Dados incompletos ou inválidos na fonte. Nada foi aplicado." }, 502);
