@@ -1,5 +1,5 @@
 import type { CareerSave, EditorDatabase } from "./editor-data";
-export type MessageCategory = "market" | "team" | "board" | "players";
+export type MessageCategory = "market" | "team" | "board" | "players" | "world";
 export type CareerMessage = {
   id: string;
   category: MessageCategory;
@@ -41,20 +41,15 @@ export function careerMessages(
       deal.status === "completed" ? deal.completedOn : deal.createdOn;
     const body = `${deal.playerName}: ${deal.freeAgent ? "Sem clube" : deal.sourceClub || club(deal.sourceClubId)} → ${club(deal.buyerClubId)}. ${deal.kind === "loan" ? "Empréstimo" : "Transferência definitiva"}. ${deal.message}`;
     const id = `deal:${deal.id}:${deal.status}:${deal.revision ?? 0}`;
-    if (
-      amount !== undefined &&
-      Number.isFinite(amount) &&
-      amount >= MAJOR_TRANSFER_BRL
-    )
-      add({
-        id,
-        category: "market",
-        sender: "Mercado da Bola",
-        subject: `${status[deal.status]} — ${deal.playerName}`,
-        body,
-        date,
-        amount,
-      });
+    add({
+      id,
+      category: "market",
+      sender: "Mercado da Bola",
+      subject: `${status[deal.status]} — ${deal.playerName}`,
+      body,
+      date,
+      ...(amount !== undefined && Number.isFinite(amount) ? { amount } : {}),
+    });
     if (involved)
       add({
         id: `club:${id}`,
@@ -67,7 +62,7 @@ export function careerMessages(
       });
   }
   for (const event of p.managerMarket?.staff?.events ?? [])
-    if (event.coachId === p.managerMarket?.staff?.humanId) {
+    {
       add({
         id: `board:${event.id}`,
         category: "board",
@@ -105,7 +100,6 @@ export function careerMessages(
   for (const player of db.players)
     if (player.clubId === save.clubId) own.add(player.id);
   for (const event of p.worldMarket?.population?.events ?? [])
-    if (own.has(event.personId))
       add({
         id: `player:${event.id}`,
         category: "players",
@@ -137,19 +131,69 @@ export function careerMessages(
         body: `Situação: ${{ pending: "aguardando resposta", accepted: "aceita", rejected: "recusada", expired: "expirada" }[offer.status]}. Valor: ${(offer.fee * 1_000_000).toLocaleString("pt-BR", { style: "currency", currency: "BRL" })}.${offer.expiresOn ? ` Prazo: ${offer.expiresOn}.` : ""}`,
         date: offer.sentOn,
       });
-  for (const f of p.competitionSeason?.fixtures ?? [])
-    if (
-      f.status === "played" &&
-      [f.homeClubId, f.awayClubId].includes(save.clubId)
-    )
+  // Everything recorded in this career universe, not only the manager's own club.
+  // Archived seasons are included so past results remain visible after rollover.
+  const seasons = [
+    ...(p.competitionSeason ? [p.competitionSeason] : []),
+    ...Object.values(p.seasonHistory ?? {}).map((archive) => archive.season),
+  ];
+  for (const season of seasons) {
+    for (const f of season.fixtures)
+      if (f.status === "played") {
+        const own = [f.homeClubId, f.awayClubId].includes(save.clubId);
+        add({
+          id: `match:${f.id}`,
+          category: own ? "team" : "world",
+          sender: own ? "Comissão técnica" : "Universo",
+          subject: `${f.home} ${f.homeScore} - ${f.awayScore} ${f.away}`,
+          body: `${f.competitionName} · ${f.roundLabel}${f.scheduledDate ? ` · ${f.scheduledDate}` : ""}. Resultado registrado no calendário da carreira.`,
+          date: f.scheduledDate,
+        });
+      }
+    for (const id of season.promotedClubIds ?? [])
       add({
-        id: `match:${f.id}`,
-        category: "team",
-        sender: "Comissão técnica",
-        subject: `${f.home} ${f.homeScore} × ${f.awayScore} ${f.away}`,
-        body: `Partida encerrada em ${f.competitionName}. Consulte o resultado e as estatísticas na agenda.`,
-        date: f.scheduledDate,
+        id: `promotion:${season.season}:${id}`,
+        category: "world",
+        sender: "Universo",
+        subject: `Acesso de ${club(id)}`,
+        body: `${club(id)} garantiu o acesso na temporada ${season.season}.`,
       });
+    for (const id of season.stateRelegatedClubIds ?? [])
+      add({
+        id: `relegation:${season.season}:${id}`,
+        category: "world",
+        sender: "Universo",
+        subject: `Rebaixamento de ${club(id)}`,
+        body: `${club(id)} foi rebaixado na temporada ${season.season}.`,
+      });
+  }
+  for (const record of p.championHistory ?? [])
+    add({
+      id: `champion:${record.id}`,
+      category: "world",
+      sender: "Universo",
+      subject: `Campeão: ${record.competition}`,
+      body: `${record.champion} venceu ${record.competition} de ${record.season}, com ${record.runnerUp} como vice-campeão. Técnico campeão: ${record.coach}.`,
+    });
+  for (const archive of Object.values(p.seasonHistory ?? {})) {
+    for (const record of archive.honours ?? [])
+      add({
+        id: `champion:${record.id}`,
+        category: "world",
+        sender: "Universo",
+        subject: `Campeão: ${record.competition}`,
+        body: `${record.champion} venceu ${record.competition} de ${record.season}, com ${record.runnerUp} como vice-campeão.`,
+      });
+    add({
+      id: `season:${archive.season.season}`,
+      category: "world",
+      sender: "Universo",
+      subject: `Temporada ${archive.season.season} encerrada`,
+      body: `${archive.summary.played} jogos concluídos, ${archive.summary.goals} gols e ${archive.summary.clubs.length} clubes envolvidos em ${archive.summary.competitionIds.length} competições.`,
+      date: archive.closedOn,
+    });
+  }
+
   for (const s of p.trainingSessions ?? [])
     add({
       id: `training:${s.id}`,

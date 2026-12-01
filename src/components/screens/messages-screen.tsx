@@ -1,11 +1,7 @@
 "use client";
 import { useMemo, useState } from "react";
 import type { CareerSave, EditorDatabase } from "@/lib/game/editor-data";
-import {
-  careerMessages,
-  MAJOR_TRANSFER_BRL,
-  type MessageCategory,
-} from "@/lib/game/messages";
+import { careerMessages, type MessageCategory } from "@/lib/game/messages";
 import styles from "./messages-screen.module.css";
 const categories: { id: MessageCategory | "all"; label: string }[] = [
   { id: "all", label: "Todas" },
@@ -13,6 +9,7 @@ const categories: { id: MessageCategory | "all"; label: string }[] = [
   { id: "team", label: "Time" },
   { id: "board", label: "Diretoria" },
   { id: "players", label: "Jogadores" },
+  { id: "world", label: "Universo" },
 ];
 export function MessagesScreen({
   save,
@@ -101,10 +98,9 @@ export function MessagesScreen({
       </div>
       {category === "market" && (
         <p className={styles.note}>
-          Negociações registradas no universo desta carreira a partir de{" "}
-          {(MAJOR_TRANSFER_BRL / 1e6).toLocaleString("pt-BR")} milhões de reais.
-          Acordo não significa transferência concluída; não são notícias do
-          futebol em tempo real.
+          Todas as negociações registradas no universo desta carreira. Acordo
+          não significa transferência concluída; não são notícias do futebol em
+          tempo real.
         </p>
       )}
       <div className={styles.layout}>

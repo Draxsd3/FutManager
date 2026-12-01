@@ -49,17 +49,19 @@ describe("mensagens da carreira", () => {
     ).toEqual([]);
     expect(careerMessages(messageSave(), database)).toEqual([]);
   });
-  it("mostra grandes negócios de outros clubes e negócios menores do próprio clube", () => {
+  it("mostra todos os negócios do universo, inclusive os de menor valor", () => {
     const save = messageSave([
       deal({ sourceClubId: database.clubs[2].id }),
       deal({ id: "small", offerFeeBrl: 100 }),
     ]);
     const rows = careerMessages(save, database);
-    expect(rows.filter((m) => m.category === "market")).toHaveLength(1);
+    expect(rows.filter((m) => m.category === "market")).toHaveLength(2);
     expect(rows.filter((m) => m.category === "players")).toHaveLength(1);
-    expect(rows.find((m) => m.category === "market")?.amount).toBe(
-      MAJOR_TRANSFER_BRL,
-    );
+    expect(
+      rows
+        .filter((m) => m.category === "market")
+        .some((m) => m.amount === MAJOR_TRANSFER_BRL),
+    ).toBe(true);
   });
   it("usa valor fechado, não divulga eventos futuros nem inventa data ou preço legado", () => {
     const rows = careerMessages(
@@ -74,8 +76,8 @@ describe("mensagens da carreira", () => {
       ]),
       database,
     );
-    expect(rows.some((m) => m.category === "market")).toBe(false);
-    expect(rows).toHaveLength(2);
+    expect(rows.some((m) => m.date === "2026-03-01")).toBe(false);
+    expect(rows).toHaveLength(4);
     expect(rows.find((m) => m.id.includes("legacy"))).toMatchObject({
       date: undefined,
       amount: undefined,
