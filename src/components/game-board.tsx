@@ -195,7 +195,7 @@ export function GameBoard({ userId, email, onSignOut, initialPage = "menu" }: { 
         let catalogUpload: Promise<boolean> | undefined;
         if (databaseRevision.current > 0) {
           // A deliberate editor import/edit supersedes the hydration snapshot. Its own write is queued.
-        } else if (cloudDatabase && !pendingDatabaseSync) {
+        } else if (cloudDatabase && !pendingDatabaseSync && cloudDatabase.clubs.length >= localDatabase.clubs.length) {
           const upgraded = upgradeEditorDatabase(cloudDatabase);
           const upgradedCloudDatabase = convertDatabaseMarketValues(upgraded);
           effectiveDatabase = upgradedCloudDatabase;
