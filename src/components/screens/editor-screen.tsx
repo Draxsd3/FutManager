@@ -1,5 +1,6 @@
 "use client";
 import { WindowHeader } from "@/components/ui/window-header";
+import { BrlInput } from "@/components/ui/brl-input";
 import { ManagementIcon } from "@/components/ui/management-header";
 import { TransfermarktCorrections } from "./transfermarkt-corrections";
 import type { TransfermarktSyncResult } from "./transfermarkt-settings";
@@ -267,8 +268,8 @@ function PlayerForm({ player, onChange }: { player: EditorPlayer | null; onChang
     <Field label="Nacionalidades (separe por ;)"><input placeholder="Não informada" value={(player.nationalities ?? []).join("; ")} onChange={e => onChange({ nationalities: e.target.value ? e.target.value.split(";").map(n => n.trim()) : [] })} /></Field>
     <Field label="Idade"><input type="number" min={15} max={50} value={player.age} onChange={(e) => onChange({ age: Number(e.target.value) })} /></Field>
     <Field label="Lado"><select value={player.preferredFoot} onChange={(e) => onChange({ preferredFoot: e.target.value as EditorPlayer["preferredFoot"] })}><option value="D">Direito</option><option value="E">Esquerdo</option><option value="A">Ambos</option></select></Field>
-    <Field label="Salário mensal (R$)"><input type="number" min={0} value={player.salaryMonthlyBrl} onChange={(e) => onChange({ salaryMonthlyBrl: Number(e.target.value) })} /></Field>
-    <Field label="Valor de mercado (R$)"><input type="number" min={0} value={player.marketValueBrl} onChange={(e) => onChange({ marketValueBrl: Number(e.target.value) })} /></Field>
+    <Field label="Salário mensal (R$)"><BrlInput value={player.salaryMonthlyBrl} onChange={(salaryMonthlyBrl) => onChange({ salaryMonthlyBrl })} /></Field>
+    <Field label="Valor de mercado (R$)"><BrlInput value={player.marketValueBrl} onChange={(marketValueBrl) => onChange({ marketValueBrl })} /></Field>
     <Field label="Disponibilidade no mercado"><select value={player.marketStatus ?? "normal"} onChange={(e) => onChange({ marketStatus: e.target.value as EditorPlayer["marketStatus"] })}><option value="normal">Não listado</option><option value="sale">À venda</option><option value="loan">Para empréstimo</option></select></Field>
     <Field label="Fim do contrato"><input type="date" value={player.contractEndsOn} onChange={(e) => onChange({ contractEndsOn: e.target.value })} /></Field>
     <Field label="Gols"><input type="number" min={0} value={player.goals} onChange={(e) => onChange({ goals: Number(e.target.value) })} /></Field>
