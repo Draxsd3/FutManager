@@ -833,6 +833,18 @@ export function GameBoard({ userId, email, onSignOut, initialPage = "menu" }: { 
     return <CompetitionCenter database={database} fixtures={fixtures} club={club} competition={division} activeCompetitionId={centerCompetitionId} roundLabel={competitionRoundLabel} careerCompetitionData={careerCompetitionData} table={centerTable} topScorers={centerTopScorers} topRatings={centerTopRatings} round={competitionRound} date={saves.find(save => save.id === activeSaveId)?.inGameDate ?? "2026-01-11"} onClose={() => setStandingsOpen(false)} />;
   }
 
+  async function pullCloudCatalog() {
+    if (page !== "editor" || careerLoaded || !database) throw new Error("Download indisponível. Aguarde e tente novamente.");
+    const cloud = await readCloudDatabase(userId);
+    if (!cloud) throw new Error("Nenhum catálogo encontrado na nuvem para esta conta.");
+    const converted = upgradeEditorDatabase(cloud);
+    const localSaved = writeLocalDatabase(converted, userId);
+    await cacheDatabase(converted, userId).catch(() => undefined);
+    setDatabase(converted);
+    setSyncLabel(localSaved ? "Catálogo baixado da nuvem para este dispositivo" : "Catálogo baixado da nuvem; cache local parcial");
+    return { clubs: converted.clubs.length, players: converted.players.length };
+  }
+
   async function synchronizeTransfermarkt(progress: (message: string) => void, signal: AbortSignal, resume = false, region: import("@/lib/importer/transfermarkt-regions").ImportRegionId = "brazil") {
     if (page !== "editor" || careerLoaded || !database || transfermarktSyncRunning.current) throw new Error("Sincronização indisponível. Aguarde e tente novamente.");
     transfermarktSyncRunning.current = true;
@@ -1578,7 +1590,7 @@ export function GameBoard({ userId, email, onSignOut, initialPage = "menu" }: { 
   }
 
   if (page === "editor") {
-    return <EditorScreen userId={userId} database={database} syncLabel={syncLabel} onSynchronize={synchronizeTransfermarkt} onChange={changeDatabase} onBack={() => leaveActiveCareer("menu")} />;
+    return <EditorScreen userId={userId} database={database} syncLabel={syncLabel} onSynchronize={synchronizeTransfermarkt} onChange={changeDatabase} onPullCloud={pullCloudCatalog} onBack={() => leaveActiveCareer("menu")} />;
   }
 
   if (page === "new")
