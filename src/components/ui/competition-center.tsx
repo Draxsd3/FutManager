@@ -70,7 +70,7 @@ export function CompetitionCenter({
   const country =
     database.clubs.find((item) => item.name === club)?.country ?? "Brasil";
   const activeId = activeCompetitionId ?? `league:${country}:${competition}`;
-  const [category, setCategory] = useState<CompetitionCategory>(activeId.startsWith("state:") ? "state" : "national");
+  const [category, setCategory] = useState<CompetitionCategory>(activeId.startsWith("state:") ? "state" : activeId.startsWith("international:") ? "international" : activeId.startsWith("regional:") ? "regional" : "national");
   const [selectedId, setSelectedId] = useState(activeId);
   const [scope, setScope] = useState("table");
   const [searchOpen, setSearchOpen] = useState(false);

@@ -294,9 +294,39 @@ function buildCupGroups(database: EditorDatabase, managerClubId: string, season:
   return groups;
 }
 
+function simpleForeignCalendar(fixtures: SeasonFixture[], seasonYear: number): SeasonFixture[] {
+  const DAY = 86_400_000;
+  const yearStart = Math.floor(Date.parse(`${seasonYear}-01-15T12:00:00Z`) / DAY);
+  const byRound = new Map<number, SeasonFixture[]>();
+  for (const f of fixtures) byRound.set(f.competitionRound, [...(byRound.get(f.competitionRound) ?? []), f]);
+  const rounds = [...byRound.keys()].sort((a, b) => a - b);
+  const dated = new Map<string, SeasonFixture>();
+  rounds.forEach((round, index) => {
+    const day = yearStart + index * 7;
+    const iso = new Date(day * DAY).toISOString().slice(0, 10);
+    for (const f of byRound.get(round) ?? []) {
+      dated.set(f.id, { ...f, scheduledDate: iso, calendarRound: day - yearStart + 1, dateSource: "projection" });
+    }
+  });
+  return fixtures.map((f) => dated.get(f.id) ?? f);
+}
+
 export function createCareerSeason(database: EditorDatabase, clubId: string, season: number, scope: "career" | "domestic-world" = "career"): CareerSeason | null {
   const managedClub = database.clubs.find((club) => club.id === clubId);
-  if (!managedClub || managedClub.division === "Sem divisão nacional") return null;
+  if (!managedClub) return null;
+  if (managedClub.division === "Sem divisão nacional") {
+    const country = managedClub.country;
+    const countryClubs = database.clubs.filter((club) => club.country === country && club.division === "Sem divisão nacional");
+    if (countryClubs.length < 2) return null;
+    const leagueId = `league:${country}:Principal`;
+    const leagueName = `Liga Nacional · ${country}`;
+    const groups = buildRoundRobinGroups({
+      clubs: countryClubs, season, competitionId: leagueId, competitionName: leagueName,
+      type: "league", doubleRoundRobin: countryClubs.length <= 20,
+    });
+    const fixtures = simpleForeignCalendar(groups.flatMap((g) => g.fixtures), season);
+    return { version: 1, scope, season, clubId, clubName: managedClub.name, division: managedClub.division, fixtures };
+  }
   const state = resolveClubState(managedClub);
   const brazilianClubs = database.clubs.filter(club => club.division !== "Sem divisão nacional" && club.country.toLocaleLowerCase("pt-BR") === "brasil");
   const leagueId = `league:Brasil:${managedClub.division}`;

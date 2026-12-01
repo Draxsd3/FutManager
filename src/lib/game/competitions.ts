@@ -1,8 +1,9 @@
 import { resolveRegisteredClub, STATE_FORMATS_2026 } from "./tournament-formats";
 import type { EditorDatabase } from "./editor-data";
+import { southAmerica2026Competitions } from "../importer/transfermarkt-regions";
 
 export type CompetitionCategory =
-  "national" | "state" | "regional";
+  "national" | "state" | "regional" | "international";
 export type CompetitionEntry = {
   id: string;
   name: string;
@@ -19,6 +20,7 @@ export const competitionCategories: {
   { id: "national", label: "Nacional" },
   { id: "state", label: "Estadual" },
   { id: "regional", label: "Regional" },
+  { id: "international", label: "Internacional" },
 ];
 export const brazilianStates = [
   "Acre",
@@ -108,6 +110,53 @@ export function buildCompetitionCatalog(
     Bahia: "Bahia", Remo: "Pará", "Náutico": "Pernambuco", Guarani: "São Paulo",
     CSA: "Alagoas", Caxias: "Rio Grande do Sul", Brasiliense: "Distrito Federal", Anápolis: "Goiás",
   };
+
+  const southAmericanClubs = database.clubs.filter((club) => club.country.toLocaleLowerCase("pt-BR") !== "brasil");
+  const saByCountry = new Map<string, typeof southAmericanClubs>();
+  for (const club of southAmericanClubs) {
+    const key = club.country;
+    saByCountry.set(key, [...(saByCountry.get(key) ?? []), club]);
+  }
+  const southAmericanCompetitions: CompetitionEntry[] = southAmerica2026Competitions.map((comp) => {
+    const clubsInCountry = saByCountry.get(comp.country) ?? [];
+    return {
+      id: `national:${comp.country}:${comp.id}`,
+      name: comp.name,
+      category: "national" as const,
+      location: comp.country,
+      division: comp.division === "Sem divisão nacional" ? undefined : comp.division,
+      format: `Referência 2026 · ${clubsInCountry.length} clubes ${comp.country} cadastrados · simulação pendente`,
+      clubs: clubsInCountry.map((club) => club.name),
+    };
+  });
+
+  const continental: CompetitionEntry[] = [
+    {
+      id: "international:CONMEBOL Libertadores",
+      name: "CONMEBOL Libertadores",
+      category: "international",
+      location: "América do Sul",
+      format: "Fases preliminares · grupos · mata-mata (referência) · simulação pendente",
+      clubs: [],
+    },
+    {
+      id: "international:CONMEBOL Sul-Americana",
+      name: "CONMEBOL Sul-Americana",
+      category: "international",
+      location: "América do Sul",
+      format: "Fase preliminar · grupos · playoff · mata-mata (referência) · simulação pendente",
+      clubs: [],
+    },
+    {
+      id: "international:Recopa Sul-Americana",
+      name: "Recopa Sudamericana",
+      category: "international",
+      location: "América do Sul",
+      format: "Campeão Libertadores x Campeão Sudamericana · ida e volta (referência)",
+      clubs: [],
+    },
+  ];
+
   return [
     ...national,
     ...extra.map(([category, name, location, format]) => ({
@@ -131,5 +180,7 @@ export function buildCompetitionCatalog(
         clubs: participants.map((club) => club.name),
       };
     }),
+    ...southAmericanCompetitions,
+    ...continental,
   ];
 }
