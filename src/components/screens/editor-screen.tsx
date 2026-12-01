@@ -20,7 +20,7 @@ import styles from "./editor-screen.module.css";
 import { automaticKitSvg, svgImage } from "@/lib/kits/design";
 import { KitStudio } from "./kit-studio";
 import { ClassicIcon, type ClassicIconName } from "@/components/ui/classic-icon";
-import { clubCrestAsset, clubKitAsset } from "@/lib/game/assets";
+import { clubCrestAsset, clubKitAsset, registerClubCrestIds, transfermarktCrestUrl } from "@/lib/game/assets";
 import { clubThemeStyle } from "@/components/ui/app-shell";
 
 type EditorModal = "club" | "player" | null;
@@ -77,6 +77,7 @@ export function EditorScreen({ database, userId, syncLabel, onChange, onBack, on
   const apiRunning = useRef(false);
   const [apiMessage, setApiMessage] = useState("");
   useEffect(() => () => apiController.current?.abort(), []);
+  useEffect(() => { registerClubCrestIds(database.clubs); }, [database.clubs]);
   async function consultApi(resume = true) {
     if (!onSynchronize || apiRunning.current) return;
     apiRunning.current = true;
@@ -277,7 +278,14 @@ export function EditorScreen({ database, userId, syncLabel, onChange, onBack, on
   </main>;
 }
 
-function ClubCrest({ club }: { club: EditorClub }) { const asset = clubCrestAsset(club.name); return asset ? <Image src={asset} alt={`Escudo do ${club.name}`} width={80} height={90} unoptimized className={styles.realCrest} /> : <div className={styles.crest} style={{ color: club.secondaryColor }}><span>★</span><strong>{club.shortName}</strong></div>; }
+function ClubCrest({ club }: { club: EditorClub }) {
+  const [failed, setFailed] = useState<string | null>(null);
+  const asset = clubCrestAsset(club.name);
+  const remote = !asset ? transfermarktCrestUrl(club.transfermarkt?.id) : null;
+  const src = asset ?? (remote && remote !== failed ? remote : null);
+  if (src) return <Image src={src} alt={`Escudo do ${club.name}`} width={80} height={90} unoptimized className={styles.realCrest} onError={remote && src === remote ? () => setFailed(remote) : undefined} />;
+  return <div className={styles.crest} style={{ color: club.secondaryColor }}><span>★</span><strong>{club.shortName}</strong></div>;
+}
 function Shirt({ club, tone }: { club: EditorClub; tone: "primary" | "secondary" | "third" }) { const kit = tone === "primary" ? 1 : tone === "secondary" ? 2 : 3; const asset = clubKitAsset(club.name, kit); return <Image src={asset ?? svgImage(automaticKitSvg(club, kit))} alt={`Uniforme ${kit} do ${club.name}`} width={87} height={100} unoptimized className={styles.realShirt} />; }
 function ClassicButton({ label, icon, onClick }: { label: string; icon: ClassicIconName; onClick: () => void }) { return <button className={styles.classicButton} onClick={onClick}><ClassicIcon name={icon} />{label}</button>; }
 

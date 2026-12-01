@@ -93,11 +93,12 @@ export function manualKitSvg(
     )
     .join("")}</g></svg>`;
 }
-/** With no registered image, home/away use the first/second club color, on one fixed mold. */
+/** With no registered image, kits use the club colors/pattern on one fixed mold. */
 export function automaticKitSvg(club: KitRequest["club"], kit: 1 | 2 | 3) {
-  const primary =
-    kit === 1 ? club.primaryColor : kit === 2 ? club.secondaryColor : "#e8eaed";
-  return manualKitSvg(club, primary, primary, "lisa", []);
+  if (kit === 3) return manualKitSvg(club, "#e8eaed", club.primaryColor, "lisa", []);
+  const primary = kit === 1 ? club.primaryColor : club.secondaryColor;
+  const secondary = kit === 1 ? club.secondaryColor : club.primaryColor;
+  return manualKitSvg(club, primary, secondary, club.kitStyle ?? "lisa", []);
 }
 export const svgImage = (svg: string) =>
   `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;

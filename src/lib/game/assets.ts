@@ -49,6 +49,27 @@ export function clubKitAsset(club: string, kit: 1 | 2 | 3 = 1) {
   return slug ? `/game-assets/clubs/${slug}/kit-${kit}.png` : null;
 }
 
+const crestIdsByName = new Map<string, string>();
+
+/** Registra IDs da fonte para que escudos externos funcionem em componentes que só têm o nome. */
+export function registerClubCrestIds(clubs: Array<{ name: string; transfermarkt?: { id?: string | null } | null }>) {
+  for (const club of clubs) {
+    const id = club.transfermarkt?.id;
+    if (id && /^[1-9]\d*$/.test(id)) crestIdsByName.set(club.name, id);
+  }
+}
+
+export function registeredTransfermarktCrestId(clubName: string) {
+  return crestIdsByName.get(clubName) ?? null;
+}
+
+/** Escudo oficial da fonte externa, usado quando o clube não tem asset local. */
+export function transfermarktCrestUrl(transfermarktId: string | null | undefined) {
+  return transfermarktId && /^[1-9]\d*$/.test(transfermarktId)
+    ? `https://img.a.transfermarkt.technology/wappen/big/${transfermarktId}.png`
+    : null;
+}
+
 export const competitionTrophies = [
   { name: "Brasileirão", asset: "/game-assets/trophies/brasileirao.png" },
   { name: "Copa do Brasil", asset: "/game-assets/trophies/copadobrasil.png" },

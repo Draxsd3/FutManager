@@ -189,7 +189,7 @@ export function TeamDirectory({
               const isActive = activeClub?.id === item.id;
               const rosterCount = item.name === club ? squad.length : database.players.filter((player) => player.clubId === item.id && !completedTransfers.has(player.id)).length;
               return <button key={item.id} aria-pressed={isActive} onClick={async () => chooseClub(item)} className={`flex w-full items-center gap-3 rounded-xl border px-3 py-2.5 text-left transition ${isActive ? "border-[#81b48d] bg-[#eef7f0] shadow-sm" : "border-transparent hover:border-[#e3ece4] hover:bg-[#f7faf7]"}`}>
-                <Crest club={item.name} size="sm" />
+                <Crest club={item} size="sm" />
                 <span className="min-w-0 flex-1"><b className="block truncate text-[13px]">{item.name}</b><small className="mt-0.5 block truncate text-[10px] text-[#718477]">{item.country} · {item.division}</small></span>
                 <span className="text-[10px] font-bold text-[#789080]">{rosterCount}</span>
               </button>;
@@ -203,7 +203,7 @@ export function TeamDirectory({
           <article className={`${panel} relative overflow-hidden`}>
             <div className="absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-[#27734a] via-[#82bc5e] to-[#d4eab4]" />
             <div className="flex flex-wrap items-center gap-4 p-4 sm:p-5">
-              <div className="grid h-[76px] w-[76px] shrink-0 place-items-center rounded-2xl bg-[#f0f6f1] ring-1 ring-[#e1ebe3]"><Crest club={activeClub.name} /></div>
+              <div className="grid h-[76px] w-[76px] shrink-0 place-items-center rounded-2xl bg-[#f0f6f1] ring-1 ring-[#e1ebe3]"><Crest club={activeClub} /></div>
               <div className="min-w-0 flex-1"><p className="text-[10px] font-bold uppercase tracking-[.16em] text-[#718477]">{activeClub.country}{activeClub.state ? ` · ${activeClub.state}` : ""} / {activeClub.division}</p><h2 className="mt-1 truncate text-2xl font-black tracking-tight">{activeClub.name}</h2><p className="mt-1 text-xs text-[#718477]">Técnico: <b className="text-[#354b3b]">{activeClub.name === club ? coach : activeClub.coachName}</b><span className="mx-2 text-[#c4d1c6]">•</span>{activeClub.stadiumName}</p></div>
               <span className="rounded-full bg-[#edf6ef] px-3 py-1.5 text-[10px] font-extrabold uppercase tracking-wide text-[#2c7148]">{activeClub.name === club ? "Seu clube" : "Clube adversário"}</span>
             </div>

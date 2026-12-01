@@ -1,21 +1,38 @@
+"use client";
+
+import { useState } from "react";
 import type { ClubConfidence } from "@/lib/game/confidence";
 import styles from "./club-sidebar.module.css";
 import Image from "next/image";
 import { clubThemes } from "@/lib/game/mock-data";
-import { clubCrestAsset } from "@/lib/game/assets";
+import { clubCrestAsset, registeredTransfermarktCrestId, transfermarktCrestUrl } from "@/lib/game/assets";
 import { ClassicIcon, type ClassicIconName } from "./classic-icon";
 
-export function Crest({ club, size = "md" }: { club: string; size?: "sm" | "md" }) {
-  const theme = clubThemes[club] ?? { primary: "#334155", secondary: "#64748b", text: "#ffffff", short: club.split(/\s+/).filter(Boolean).map((word) => word[0]).join("").slice(0, 3).toUpperCase() };
+type CrestClub = { name: string; transfermarktId?: string | null; transfermarkt?: { id?: string | null } | null; primaryColor?: string; secondaryColor?: string; shortName?: string };
+
+export function Crest({ club, size = "md", transfermarktId }: { club: string | CrestClub; size?: "sm" | "md"; transfermarktId?: string | null }) {
+  const [failedRemote, setFailedRemote] = useState<string | null>(null);
+  const name = typeof club === "string" ? club : club.name;
+  const tmId = transfermarktId ?? (typeof club === "string" ? null : club.transfermarktId ?? club.transfermarkt?.id) ?? registeredTransfermarktCrestId(name);
+  const colors = typeof club === "string" ? null : club;
+  const base = clubThemes[name];
+  const theme = base ?? {
+    primary: colors?.primaryColor ?? "#334155",
+    secondary: colors?.secondaryColor ?? "#64748b",
+    text: "#ffffff",
+    short: (colors?.shortName ?? name.split(/\s+/).filter(Boolean).map((word) => word[0]).join("").slice(0, 3).toUpperCase()) || "???",
+  };
   const dims = size === "sm" ? "h-10 w-9 text-[9px]" : "h-20 w-16 text-[11px]";
-  const asset = clubCrestAsset(club, size === "sm");
-  if (asset) {
-    return <Image src={asset} alt={`Escudo do ${club}`} width={80} height={80} unoptimized className={`${dims} shrink-0 object-contain drop-shadow-lg`} />;
+  const asset = clubCrestAsset(name, size === "sm");
+  const remote = !asset ? transfermarktCrestUrl(tmId) : null;
+  const remoteSrc = remote && remote !== failedRemote ? remote : null;
+  if (asset || remoteSrc) {
+    return <Image src={(asset ?? remoteSrc)!} alt={`Escudo do ${name}`} width={80} height={80} unoptimized className={`${dims} shrink-0 object-contain drop-shadow-lg`} onError={remoteSrc ? () => setFailedRemote(remoteSrc) : undefined} />;
   }
   return (
     <div
       role="img"
-      aria-label={`Escudo do ${club}`}
+      aria-label={`Escudo do ${name}`}
       style={{
         background: `linear-gradient(135deg, ${theme.primary} 0 52%, ${theme.secondary} 52%)`,
         color: theme.text,
@@ -28,11 +45,13 @@ export function Crest({ club, size = "md" }: { club: string; size?: "sm" | "md" 
   );
 }
 
-export function ClubSidebar({ confidence, club, coach, budget, opponent, competition, roundLabel, isHome, hasNextMatch, squadSize, ctaLabel, onCta, onQuickAction }: {
+export function ClubSidebar({ confidence, club, coach, budget, opponent, competition, roundLabel, isHome, hasNextMatch, squadSize, ctaLabel, onCta, onQuickAction, clubTransfermarktId, opponentTransfermarktId }: {
   confidence: ClubConfidence | null;
   club: string; coach: string; budget: number; opponent: string; competition: string; roundLabel: string;
   isHome: boolean; hasNextMatch: boolean; squadSize: number; ctaLabel: string; onCta: () => void;
   onQuickAction: (action: "roster" | "finances" | "trophies" | "training") => void;
+  clubTransfermarktId?: string | null;
+  opponentTransfermarktId?: string | null;
 }) {
   const homeClub = isHome ? club : opponent;
   const awayClub = isHome ? opponent : club;
@@ -46,9 +65,9 @@ export function ClubSidebar({ confidence, club, coach, budget, opponent, competi
       {hasNextMatch ? <>
         <p className={styles.round}>{roundLabel}</p>
         <div className={styles.teams}>
-          <div className={styles.team}><Crest club={homeClub} size="sm"/><span><strong className={styles.teamName}>{homeClub}</strong><small>CASA</small></span></div>
+          <div className={styles.team}><Crest club={homeClub} size="sm" transfermarktId={isHome ? clubTransfermarktId : opponentTransfermarktId}/><span><strong className={styles.teamName}>{homeClub}</strong><small>CASA</small></span></div>
           <b className={styles.versus}>VS</b>
-          <div className={`${styles.team} ${styles.away}`}><Crest club={awayClub} size="sm"/><span><strong className={styles.teamName}>{awayClub}</strong><small>FORA</small></span></div>
+          <div className={`${styles.team} ${styles.away}`}><Crest club={awayClub} size="sm" transfermarktId={isHome ? opponentTransfermarktId : clubTransfermarktId}/><span><strong className={styles.teamName}>{awayClub}</strong><small>FORA</small></span></div>
         </div>
       </> : <p className={styles.noFixture}>A temporada aguarda o próximo confronto.</p>}
     </section>

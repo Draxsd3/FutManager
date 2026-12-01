@@ -119,12 +119,12 @@ function ClubSelector({ clubs, value, onChange }: { clubs: EditorClub[]; value: 
   return <div className={`${styles.field} ${styles.clubField}`} ref={root}>
     <span id={labelId}>Seu clube</span>
     <button ref={trigger} type="button" className={styles.clubTrigger} role="combobox" aria-labelledby={`${labelId} ${listId}-value`} aria-haspopup="listbox" aria-expanded={open} aria-controls={open ? listId : undefined} aria-activedescendant={open ? `${listId}-option-${active}` : undefined} disabled={!clubs.length} onKeyDown={handleKey} onClick={() => open ? setOpen(false) : show()}>
-      {value && <span className={styles.selectorCrest} aria-hidden="true"><Crest club={value} size="sm" /></span>}
+      {value && <span className={styles.selectorCrest} aria-hidden="true"><Crest club={clubs.find((item) => item.name === value) ?? value} size="sm" /></span>}
       <span id={`${listId}-value`} className={styles.clubName}>{value || "Nenhum clube disponível"}</span><span className={styles.chevron} aria-hidden="true">⌄</span>
     </button>
     {open && <div id={listId} role="listbox" aria-labelledby={labelId} className={`${styles.clubList} ${above ? styles.clubListAbove : ""}`}>
       {clubs.map((item, index) => <div id={`${listId}-option-${index}`} key={item.id} role="option" aria-selected={item.name === value} className={`${styles.clubOption} ${active === index ? styles.clubOptionActive : ""}`} onMouseMove={() => setActive(index)} onClick={() => choose(index)}>
-        <span className={styles.selectorCrest} aria-hidden="true"><Crest club={item.name} size="sm" /></span><span>{item.name}</span>
+        <span className={styles.selectorCrest} aria-hidden="true"><Crest club={item} size="sm" /></span><span>{item.name}</span>
       </div>)}
     </div>}
   </div>;

@@ -1,3 +1,4 @@
+import { cleanForeignClubName, isBrazilianClub } from "./club-name";
 import { reconcileEditorDatabase } from "./club-reconciliation";
 import type { HistoricalHonour } from "./honours";
 import { isLoanAtClub, type LoanContract } from "./loans";
@@ -229,7 +230,12 @@ export function disambiguateClubNames(clubs: EditorClub[]): EditorClub[] {
 export function upgradeEditorDatabase(rawDatabase: EditorDatabase): EditorDatabase {
   const { database } = reconcileEditorDatabase(rawDatabase);
   const legacyMarketData = !database.players.some((player) => player.marketStatus !== undefined);
-  const clubsData = disambiguateClubNames(database.clubs).map((club, index) => ({
+  const namedClubs = database.clubs.map((club) => {
+    if (isBrazilianClub(club.country)) return club;
+    const name = cleanForeignClubName(club.name);
+    return name === club.name ? club : { ...club, name };
+  });
+  const clubsData = disambiguateClubNames(namedClubs).map((club, index) => ({
     ...club,
     shortName: repairClubShortName(club.name, club.shortName),
     country: club.country ?? "Brasil",

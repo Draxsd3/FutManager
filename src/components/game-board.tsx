@@ -73,6 +73,7 @@ import {
   type TopRating,
   type Player,
 } from "@/lib/game/mock-data";
+import { registerClubCrestIds } from "@/lib/game/assets";
 import { buildSquadFromDatabase, upgradeEditorDatabase, type CareerSave, type EditorDatabase } from "@/lib/game/editor-data";
 import { createPlayerCareer, recordPlayerMatch, type MarketAction, type MatchParticipation, type ManualPosition, type PlayerCareerRecord } from "@/lib/game/career";
 import { deployLineupPlayer } from "@/lib/game/lineup";
@@ -126,6 +127,7 @@ export function GameBoard({ userId, email, onSignOut, initialPage = "menu" }: { 
   const [agendaView, setAgendaView] = useState<AgendaView>("matches");
   const [page, setPage] = useState<Page>(initialPage);
   const [database, setDatabase] = useState<EditorDatabase | null>(null);
+  useEffect(() => { if (database) registerClubCrestIds(database.clubs); }, [database]);
   const [saves, setSaves] = useState<CareerSave[]>([]);
   const [activeSaveId, setActiveSaveId] = useState<string | null>(null);
   const [hydrationError, setHydrationError] = useState(false);
@@ -1615,6 +1617,8 @@ export function GameBoard({ userId, email, onSignOut, initialPage = "menu" }: { 
             kit={kit}
             club={club}
             clubColors={database.clubs.find((item) => item.name === club)}
+            clubTransfermarktId={database.clubs.find((item) => item.name === club)?.transfermarkt?.id}
+            opponentTransfermarktId={database.clubs.find((item) => item.name === opponent)?.transfermarkt?.id}
             coach={coach}
             budget={budget}
             opponent={opponent}

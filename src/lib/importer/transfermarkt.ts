@@ -1,4 +1,5 @@
 import { convertPlayerMarketValue } from "@/lib/game/market-currency";
+import { cleanForeignClubName } from "@/lib/game/club-name";
 import {
   CANONICAL_TM_CLUB_TARGETS,
   NEW_2026_SERIE_D_SPECS,
@@ -121,6 +122,7 @@ export function applyTransfermarktSnapshot(
   const normalizedClub = (name: string) => normalizeBrazilianClubIdentity(name);
   for (const incoming of updates.values()) {
     const incomingCountry = incoming.country ?? "Brasil";
+    const incomingName = incomingCountry === "Brasil" ? incoming.name : cleanForeignClubName(incoming.name);
     const registered = catalog.find(entry => entry.source === incoming.source || links[entry.source]?.approved && links[entry.source]?.transfermarktId === incoming.id);
     const linked = baseClubs.filter(club => club.transfermarkt?.id === incoming.id);
     const explicitTarget = CANONICAL_TM_CLUB_TARGETS[incoming.id];
@@ -142,10 +144,10 @@ export function applyTransfermarktSnapshot(
           ? explicitMatches
           : shortMatches.length
             ? shortMatches
-            : candidates.filter(club => normalizedClub(club.name) === normalizedClub(incoming.name));
+            : candidates.filter(club => normalizedClub(club.name) === normalizedClub(incomingName));
     if (matches.length > 1) {
       const exact = (name: string) => normalizeName(name).replace(/ (fc|futebol clube)$/, "");
-      const narrowed = matches.filter(club => exact(club.name) === exact(incoming.shortName ?? incoming.name));
+      const narrowed = matches.filter(club => exact(club.name) === exact(incoming.shortName ?? incomingName));
       if (narrowed.length === 1) matches = narrowed;
     }
     if (matches.length > 1) throw new Error(`Clube ambíguo: ${incoming.name}. Confira o vínculo antes de importar.`);
@@ -159,7 +161,7 @@ export function applyTransfermarktSnapshot(
         : (normalizeName(incoming.name).replace(/[^a-z0-9]/g, "").slice(0, 3).toUpperCase() || "TM").padEnd(2, "M");
       club = {
         id: crypto.randomUUID(),
-        name: spec?.name ?? incoming.name,
+        name: spec?.name ?? (incomingCountry === "Brasil" ? incoming.name : incomingName),
         shortName: spec?.shortName ?? (incomingCountry === "Brasil"
           ? (incoming.shortName ?? incoming.name).slice(0, 3).toUpperCase()
           : foreignShortName),
