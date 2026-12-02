@@ -1,7 +1,7 @@
 import type { EditorDatabase } from "./editor-data";
 import { buildRoundRobinGroups, type SeasonFixture } from "./season";
 import { resolveRegisteredClub, SERIE_D_GROUPS_2026, STATE_FORMATS_2026, type TournamentFormat } from "./tournament-formats";
-import { PAULISTA_2026_FIXTURES } from "./real-2026-paulista";
+import { paulistaFixturesForSeason } from "./real-2026-paulista";
 import type { SaCompetitionFormat } from "./sa-formats";
 
 export type TournamentRegistration = {
@@ -33,40 +33,26 @@ export function buildRegisteredTournament(database: EditorDatabase, season: numb
   if (format.pairing === "within") {
     fixtures = members.flatMap((clubs, index) => buildRoundRobinGroups({ ...base, clubs, doubleRoundRobin: isD }).flatMap(round => round.fixtures.map(f => ({ ...f, stage: "groups" as const, groupName: registration.groups[index].name }))));
   } else if (format.pairing === "paulista") {
-    if (state === "São Paulo" && season === 2026) {
-      // Jogos oficiais de 2026, com mando de campo real; as rodadas seguem a
-      // distribuição de oito jogos por rodada da tabela da FPF.
-      fixtures = PAULISTA_2026_FIXTURES.flatMap((fixture, index) => {
-        const home = resolveRegisteredClub(eligible, fixture.home);
-        const away = resolveRegisteredClub(eligible, fixture.away);
-        if (!home || !away) return [];
-        return [{
-          ...base,
-          id: `${season}:${competitionId}:real:${index}`,
-          competitionRound: fixture.round,
-          calendarRound: 0,
-          roundLabel: `${fixture.round}ª rodada`,
-          homeClubId: home.id,
-          home: home.name,
-          awayClubId: away.id,
-          away: away.name,
-          status: "scheduled" as const,
-          stage: "groups" as const,
-        }];
-      });
-    } else {
-      // Three internal rounds + five perfect cross-pot matchings (2+2+1 per team).
-      fixtures = members.flatMap(clubs => buildRoundRobinGroups({ ...base, clubs }).flatMap(round => round.fixtures));
-      const crossRounds = [[[0,1,0],[2,3,0]], [[0,1,1],[2,3,3]], [[0,2,0],[1,3,0]], [[0,2,1],[1,3,1]], [[0,3,0],[1,2,0]]];
-      crossRounds.forEach((pairs, r) => pairs.forEach(([a,b,shift]) => members[a].forEach((left, i) => {
-        const leftSlot = format.groups[a].indexOf(left.name);
-        const right = resolveRegisteredClub(eligible, format.groups[b][((leftSlot >= 0 ? leftSlot : i) + shift) % 4]);
-        if (!right) return;
-        const [home, away] = (i + r) % 2 ? [right, left] : [left, right];
-        fixtures.push({ ...base, id: `${season}:${competitionId}:pot:${r}:${a}:${i}`, competitionRound: r + 4, calendarRound: 0, roundLabel: `${r + 4}ª rodada`, homeClubId: home.id, home: home.name, awayClubId: away.id, away: away.name, status: "scheduled" });
-      })));
-      fixtures = fixtures.map(f => ({ ...f, stage: "groups" }));
-    }
+    // O mesmo desenho equilibrado de 2026 é mantido nas temporadas seguintes:
+    // três jogos de pote e cinco cruzados, com clássicos espalhados pelas rodadas.
+    fixtures = paulistaFixturesForSeason(season).flatMap((fixture, index) => {
+      const home = resolveRegisteredClub(eligible, fixture.home);
+      const away = resolveRegisteredClub(eligible, fixture.away);
+      if (!home || !away) return [];
+      return [{
+        ...base,
+        id: `${season}:${competitionId}:real:${index}`,
+        competitionRound: fixture.round,
+        calendarRound: 0,
+        roundLabel: `${fixture.round}ª rodada`,
+        homeClubId: home.id,
+        home: home.name,
+        awayClubId: away.id,
+        away: away.name,
+        status: "scheduled" as const,
+        stage: "groups" as const,
+      }];
+    });
   } else {
     const positions = format.groups.map(names => names.map(name => resolveRegisteredClub(eligible, name)));
     const tripartite = [
@@ -83,7 +69,7 @@ export function buildRegisteredTournament(database: EditorDatabase, season: numb
       return { ...base, id: `${season}:${competitionId}:cross:${r}:${i}`, competitionRound: r + 1, calendarRound: 0, roundLabel: `${r + 1}ª rodada`, homeClubId: home.id, home: home.name, awayClubId: away.id, away: away.name, status: "scheduled" as const, stage: "groups" as const };
     }));
   }
-  if (!isD && !(state === "São Paulo" && season === 2026)) fixtures = balanceHomeFixtures(fixtures);
+  if (!isD && state !== "São Paulo") fixtures = balanceHomeFixtures(fixtures);
   const lastGroupRound = Math.max(0, ...fixtures.map(f => f.competitionRound));
   // Reserve dates without predicting qualifiers. Slots are populated only by real standings/results.
   let count = isD ? 64 : format.qualify === "leaders-best-second" || format.qualify === "cearense" || format.qualify === "top-four" ? 4 : 8;

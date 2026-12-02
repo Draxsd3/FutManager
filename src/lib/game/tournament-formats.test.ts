@@ -143,6 +143,28 @@ it("Paulista 2026 reproduz as 64 partidas reais da primeira fase", () => {
   }
 });
 
+it("Paulista mantém os clássicos espalhados nas temporadas seguintes", () => {
+  const state = "São Paulo";
+  const db = databaseFor(STATE_FORMATS_2026[state].groups, state);
+  const built = buildRegisteredTournament(db, 2027, `state:${state}`, state, state)!;
+  const fixtures = built.fixtures.filter(f => f.stage === "groups");
+  expect(fixtures).toHaveLength(64);
+  const corinthians = db.clubs.find(c => c.name === "Corinthians")!;
+  const classics = ["Palmeiras", "São Paulo", "Santos"];
+  const classicRounds = fixtures
+    .filter(f => [f.homeClubId, f.awayClubId].includes(corinthians.id))
+    .filter(f => classics.includes(f.homeClubId === corinthians.id ? f.away : f.home))
+    .map(f => f.competitionRound)
+    .sort();
+  expect(classicRounds).toHaveLength(3);
+  expect(classicRounds.filter(round => round <= 3).length).toBeLessThan(3);
+  for (const club of db.clubs) {
+    const games = fixtures.filter(f => [f.homeClubId, f.awayClubId].includes(club.id));
+    expect(games).toHaveLength(8);
+    expect(games.filter(f => f.homeClubId === club.id)).toHaveLength(4);
+  }
+});
+
 it("Cearense: segunda fase zera os pontos e concede dois mandos aos líderes e ao melhor segundo", () => {
   const state = "Ceará", db = databaseFor(STATE_FORMATS_2026[state].groups,state);
   const built = buildRegisteredTournament(db,2026,`state:${state}`,state,state)!;

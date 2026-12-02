@@ -12,6 +12,24 @@
  */
 export type Paulista2026Fixture = { round: number; home: string; away: string };
 
+/**
+ * Mantém o desenho equilibrado da primeira fase nas temporadas seguintes:
+ * os clássicos e jogos de pote não ficam concentrados nas primeiras rodadas.
+ * A cada temporada a ordem das rodadas gira e o mando de campo é invertido,
+ * sem mudar o conjunto de confrontos (os potes são os mesmos do regulamento).
+ */
+export function paulistaFixturesForSeason(season: number): Paulista2026Fixture[] {
+  if (season === 2026) return PAULISTA_2026_FIXTURES;
+  const offset = ((season - 2026) % 8 + 8) % 8;
+  const flip = ((season - 2026) % 2 + 2) % 2 === 1;
+  return PAULISTA_2026_FIXTURES.map((fixture) => ({
+    round: ((fixture.round - 1 + offset) % 8) + 1,
+    home: flip ? fixture.away : fixture.home,
+    away: flip ? fixture.home : fixture.away,
+  }));
+}
+
+
 export const PAULISTA_2026_FIXTURES: Paulista2026Fixture[] = [
   { round: 1, home: "Botafogo SP", away: "Capivariano" },
   { round: 1, home: "Corinthians", away: "Palmeiras" },
