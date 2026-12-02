@@ -12,6 +12,7 @@ export type TransfermarktOrigin = {
   id: string; collectedAt: string; season: string;
   /** Transfermarkt competition ID that established this club in the catalog. */
   sourceCompetitionId?: string;
+  cupCompetitionIds?: string[];
   marketValueFxVersion?: string;
   marketValueEur?: number | null; dateOfBirth?: string | null;
   photoUrl?: string;

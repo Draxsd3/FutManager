@@ -1,5 +1,6 @@
 import type { EditorDatabase } from "./editor-data";
 import type { SeasonFixture, SeasonCompetitionType } from "./season";
+import { southAmerica2026Competitions } from "../importer/transfermarkt-regions";
 
 /**
  * Data-driven format definitions for South American domestic competitions.
@@ -305,10 +306,31 @@ export function getSaCompetitionFormat(competitionId: string): SaCompetitionForm
   return SA_COMPETITION_FORMATS[competitionId];
 }
 
+function participantsForSaCompetition(database: EditorDatabase, sourceCompetitionId: string, format: SaCompetitionFormat) {
+  const direct = database.clubs.filter((club) => club.sourceCompetitionId === sourceCompetitionId);
+  if (direct.length >= 2) return seededOrder(direct);
+
+  const manifest = southAmerica2026Competitions.find((c) => c.id === sourceCompetitionId);
+  if (!manifest) return seededOrder(direct);
+
+  if (format.kind === "knockout-cup") {
+    const countryIds = new Set(southAmerica2026Competitions.filter((c) => c.country === manifest.country).map((c) => c.id));
+    const byCountry = database.clubs.filter((club) => club.country === manifest.country && club.division === "Sem divisão nacional");
+    const inCupRoster = byCountry.filter((club) => club.transfermarkt?.cupCompetitionIds?.includes(sourceCompetitionId));
+    if (inCupRoster.length >= 2) return seededOrder(inCupRoster);
+    const assigned = byCountry.filter((club) => club.sourceCompetitionId && countryIds.has(club.sourceCompetitionId));
+    return seededOrder(assigned.length >= 2 ? assigned : byCountry);
+  }
+
+  // League fallback: legacy clubs in same country with no sourceCompetitionId.
+  const legacy = database.clubs.filter((club) => club.country === manifest.country && club.division === "Sem divisão nacional" && !club.sourceCompetitionId);
+  return seededOrder(legacy);
+}
+
 export function buildSaTournament(database: EditorDatabase, season: number, competitionId: string, competitionName: string, sourceCompetitionId: string, managerClubId?: string): { registration: SaTournamentRegistration; fixtures: SeasonFixture[] } | null {
   const format = SA_COMPETITION_FORMATS[sourceCompetitionId];
   if (!format) return null;
-  const clubs = seededOrder(database.clubs.filter((club) => club.sourceCompetitionId === sourceCompetitionId));
+  const clubs = participantsForSaCompetition(database, sourceCompetitionId, format);
   if (clubs.length < 2) return null;
 
   const type: SeasonCompetitionType = format.kind === "knockout-cup" ? "cup" : "league";
