@@ -121,86 +121,88 @@ function matchesAlias(clubName: string, target: string): boolean {
 export function resolveClubId(db: EditorDatabase, name: string, countryHint?: string): string | null {
   const candidates = db.clubs.filter((c) => !countryHint || norm(c.country) === norm(countryHint) || c.country.toLocaleLowerCase("pt-BR").includes(countryHint.toLocaleLowerCase("pt-BR")));
   const pool = candidates.length ? candidates : db.clubs;
+  const tn = norm(name);
+  // Exact normalized name/short-name always wins, avoiding ambiguous contains matches.
+  const exact = pool.find((c) => norm(c.name) === tn || norm(c.shortName ?? "") === tn);
+  if (exact) return exact.id;
   const found = pool.find((c) => matchesAlias(c.name, name) || matchesAlias(c.shortName ?? "", name));
   if (found) return found.id;
-  const tn = norm(name);
-  const loose = pool.find((c) => norm(c.name) === tn || norm(c.shortName ?? "") === tn);
-  return loose?.id ?? null;
+  return null;
 }
 
 export const LIBERTADORES_2026_GROUPS: RealGroup[] = [
-  { name: "Grupo A", clubs: ["Flamengo", "Estudiantes de La Plata", "Independiente Medellín", "Cusco"] },
-  { name: "Grupo B", clubs: ["Coquimbo Unido", "Deportes Tolima", "Nacional", "Universitario"] },
-  { name: "Grupo C", clubs: ["Independiente Rivadavia", "Fluminense", "Bolívar", "Deportivo La Guaira"] },
-  { name: "Grupo D", clubs: ["Universidad Católica", "Cruzeiro", "Boca Juniors", "Barcelona SC"] },
-  { name: "Grupo E", clubs: ["Corinthians", "Platense", "Independiente Santa Fe", "Peñarol"] },
-  { name: "Grupo F", clubs: ["Cerro Porteño", "Palmeiras", "Sporting Cristal", "Atlético Junior"] },
-  { name: "Grupo G", clubs: ["LDU Quito", "Mirassol", "Lanús", "Always Ready"] },
-  { name: "Grupo H", clubs: ["Independiente del Valle", "Rosario Central", "Universidad Central", "Libertad"] },
+  { name: "Grupo A", clubs: ["Flamengo", "Club Estudiantes de La Plata", "Independiente Medellín", "Cusco FC"] },
+  { name: "Grupo B", clubs: ["Coquimbo Unido", "Deportes Tolima", "Club Nacional", "Universitario de Deportes"] },
+  { name: "Grupo C", clubs: ["Independiente Rivadavia", "Fluminense", "Bolívar La Paz", "Deportivo La Guaira"] },
+  { name: "Grupo D", clubs: ["Universidad Católica", "Cruzeiro", "Boca Juniors", "Barcelona SC Guayaquil"] },
+  { name: "Grupo E", clubs: ["Corinthians", "Club Atlético Platense", "Independiente Santa Fe", "Peñarol"] },
+  { name: "Grupo F", clubs: ["Club Cerro Porteño", "Palmeiras", "Club Sporting Cristal", "Junior FC"] },
+  { name: "Grupo G", clubs: ["LDU Quito", "Mirassol", "Lanús", "Club Always Ready"] },
+  { name: "Grupo H", clubs: ["Independiente del Valle", "Rosario Central", "Universidad Central de Venezuela", "Club Libertad Asunción"] },
 ];
 
 export const SUDAMERICANA_2026_GROUPS: RealGroup[] = [
-  { name: "Grupo A", clubs: ["Macará", "Tigre", "América de Cali", "Alianza Atlético"] },
-  { name: "Grupo B", clubs: ["Atlético Mineiro", "Cienciano", "Juventud", "Academia Puerto Cabello"] },
-  { name: "Grupo C", clubs: ["São Paulo", "O'Higgins", "Millonarios", "Boston River"] },
-  { name: "Grupo D", clubs: ["Recoleta", "Santos", "San Lorenzo", "Deportivo Cuenca"] },
-  { name: "Grupo E", clubs: ["Botafogo", "Caracas", "Racing", "Independiente Petrolero"] },
-  { name: "Grupo F", clubs: ["Montevideo City Torque", "Grêmio", "Deportivo Riestra", "Palestino"] },
-  { name: "Grupo G", clubs: ["Olimpia", "Vasco da Gama", "Audax Italiano", "Barracas Central"] },
-  { name: "Grupo H", clubs: ["River Plate", "Red Bull Bragantino", "Carabobo", "Blooming"] },
+  { name: "Grupo A", clubs: ["Macará", "Club Atlético Tigre", "América de Cali", "Alianza Atlético Sullana"] },
+  { name: "Grupo B", clubs: ["Atlético Mineiro", "Club Cienciano", "Juventud", "Academia Puerto Cabello"] },
+  { name: "Grupo C", clubs: ["São Paulo", "O'Higgins", "Millonarios FC", "Boston River"] },
+  { name: "Grupo D", clubs: ["Recoleta FC", "Santos", "San Lorenzo de Almagro", "Deportivo Cuenca"] },
+  { name: "Grupo E", clubs: ["Botafogo", "Caracas FC", "Racing Club", "Club Independiente Petrolero"] },
+  { name: "Grupo F", clubs: ["Montevideo City Torque", "Grêmio", "Club Deportivo Riestra", "Palestino"] },
+  { name: "Grupo G", clubs: ["Club Olimpia", "Vasco da Gama", "Audax Italiano", "Barracas Central"] },
+  { name: "Grupo H", clubs: ["River Plate", "Red Bull Bragantino", "Carabobo FC", "Blooming Santa Cruz"] },
 ];
 
 // ARG1 - Torneo Apertura 2026 (AFA Liga Profesional) - 2 zones of 15
 export const ARG1_2026_GROUPS: RealGroup[] = [
   { name: "Zona A", clubs: [
-    "Estudiantes de La Plata", "Boca Juniors", "Vélez Sarsfield", "Talleres", "Independiente", "Lanús", "San Lorenzo",
-    "Unión", "Instituto", "Defensa y Justicia", "Gimnasia y Esgrima de Mendoza", "Platense", "Central Córdoba", "Newell's Old Boys", "Deportivo Riestra"
+    "Club Estudiantes de La Plata", "Boca Juniors", "Vélez Sarsfield", "Talleres", "Independiente", "Lanús", "San Lorenzo de Almagro",
+    "Unión (Santa Fe)", "Instituto ACC", "Defensa y Justicia", "Gimnasia y Esgrima de Mendoza", "Club Atlético Platense", "Central Córdoba (SdE)", "Newell's Old Boys", "Club Deportivo Riestra"
   ]},
   { name: "Zona B", clubs: [
-    "Independiente Rivadavia", "River Plate", "Argentinos Juniors", "Rosario Central", "Belgrano", "Gimnasia y Esgrima La Plata", "Huracán", "Racing",
-    "Barracas Central", "Tigre", "Sarmiento", "Banfield", "Atlético Tucumán", "Aldosivi", "Estudiantes de Río Cuarto"
+    "Independiente Rivadavia", "River Plate", "Argentinos Juniors", "Rosario Central", "Club Atlético Belgrano", "Club de Gimnasia y Esgrima La Plata", "Huracán", "Racing Club",
+    "Barracas Central", "Club Atlético Tigre", "Sarmiento (Junin)", "Banfield", "Club Atlético Tucumán", "Aldosivi", "Estudiantes (Río Cuarto)"
   ]},
 ];
 
 // ARG2 - Primera Nacional 2026 - 2 zones of 18
 export const ARG2_2026_GROUPS: RealGroup[] = [
   { name: "Zona A", clubs: [
-    "Godoy Cruz", "Ferro Carril Oeste", "Deportivo Morón", "Deportivo Madryn", "Colón", "Almirante Brown", "Ciudad de Bolívar", "Estudiantes de Buenos Aires",
-    "Chaco For Ever", "Los Andes", "All Boys", "San Telmo", "Mitre", "Racing de Córdoba", "Defensores de Belgrano", "Central Norte", "Acassuso", "San Miguel"
+    "Godoy Cruz Antonio Tomba", "Club Ferro Carril Oeste", "Club Deportivo Morón", "Deportivo Madryn", "Colón", "Club Almirante Brown", "Club Ciudad de Bolivar", "Estudiantes",
+    "Chaco For Ever", "Los Andes", "All Boys", "San Telmo", "Mitre", "Racing (Córdoba)", "Defensores de Belgrano", "Central Norte", "Acassuso", "San Miguel"
   ]},
   { name: "Zona B", clubs: [
-    "Tristán Suárez", "Atlanta", "Temperley", "Gimnasia y Esgrima de Jujuy", "Ferrocarril Midland", "Deportivo Maipú", "Colegiales", "Gimnasia y Tiro",
-    "San Martín de San Juan", "San Martín de Tucumán", "Atlético de Rafaela", "Agropecuario Argentino", "Quilmes", "Chacarita Juniors", "Almagro", "Patronato", "Nueva Chicago", "Güemes"
+    "Club Tristán Suárez", "Atlanta", "Temperley", "Club Atlético Gimnasia y Esgrima (Jujuy)", "Ferrocarril Midland", "Club Deportivo Maipú", "Colegiales", "Club de Gimnasia y Tiro",
+    "San Martín (San Juan)", "Club Atlético San Martín (Tucumán)", "AMSD Atlético de Rafaela", "Agropecuario", "Quilmes AC", "Chacarita Juniors", "Club Almagro", "Patronato", "Nueva Chicago", "Güemes"
   ]},
 ];
 
 // VN2A - Liga FUTVE 2 2026 - 2 groups (per Wikipedia es)
 export const VN2A_2026_GROUPS: RealGroup[] = [
   { name: "Grupo Occidental", clubs: [
-    "Deportivo Lara", "Barquisimeto", "Yaracuyanos", "Ureña", "Atlético El Vigía", "Zamora", "Academia Puerto Cabello", "Atlético Barinas", "Real Frontera"
+    "Deportivo Lara", "Barquisimeto SC", "Yaracuyanos FC", "Ureña SC", "FA El Vigía Fútbol Club", "Zamora FC B", "Academia Puerto Cabello B", "A.C Club Deportivo Atletico Barinas", "Real Frontera SC"
   ]},
   { name: "Grupo Oriental", clubs: [
-    "Monagas", "Deportivo Miranda", "Aragua", "Bolívar SC", "Dynamo Puerto", "Mineros de Guayana", "Marítimo de La Guaira", "Atlético Ávila"
+    "Monagas SC B", "Deportivo Miranda FC", "Aragua FC", "Bolívar SC", "Dynamo Puerto FC", "Mineros de Guayana", "Marítimo de La Guaira", "Atletico Avila F.C"
   ]},
 ];
 
 // PLI3 - Liga 3 Peru 2026 - 4 groups (regional stage, per Wikipedia en)
 export const PLI3_2026_GROUPS: RealGroup[] = [
   { name: "Grupo 1", clubs: [
-    "Unión Santo Domingo", "Juventud Cautivo", "Cultural Volante", "Juan Aurich", "Universidad César Vallejo II",
-    "Juventud Santo Domingo", "Deportivo Lute", "Carlos Stein", "Juventus FC"
+    "Unión Santo Domingo", "Juventud Cautivo", "Cultural Volante", "Club Juan Aurich", "Universidad César Vallejo II",
+    "Juventud Santo Domingo", "Deportivo Lute", "FC Carlos Stein", "Juventus Huamachuco"
   ]},
   { name: "Grupo 2", clubs: [
-    "Alianza Lima II", "Pacífico FC", "Universitario II", "Sporting Cristal II", "Unión Huaral",
-    "Juventud Huracán", "Centro Social Pariacoto", "Sport Boys II", "Deportivo Coopsol", "Amazon Callao"
+    "Club Alianza Lima II", "Pacífico FC", "Universitario de Deportes II", "Club Sporting Cristal II", "Unión Huaral",
+    "Club Juventud Huracán", "Centro Social Pariacoto", "Sport Boys Association II", "Deportivo Coopsol", "Amazon Callao"
   ]},
   { name: "Grupo 3", clubs: [
-    "ASA", "Ecosem Pasco", "Deportivo Ucrania", "Unión Deportivo Ascensión", "Nuevo San Cristóbal",
-    "Deportivo Municipal de Pangoa", "AD Tahuishco", "ADT II", "Asociación Deportiva Ucayali"
+    "ASA FC de Chancay", "Ecosem Pasco", "Deportivo Ucrania", "Unión Deportivo Ascensión", "Nuevo San Cristobal",
+    "Deportivo Municipal de Pangoa", "Asociación Deportiva Tahuishco", "Asociación Deportiva Tarma II", "Ucayali FC"
   ]},
   { name: "Grupo 4", clubs: [
-    "FBC Melgar II", "FC San Antonio", "Nacional FBC", "Juventud Alfa", "ANBA Perú",
-    "Cienciano II", "Deportivo Cultural Patriotas", "Corazón de León", "Defensor José María Arguedas"
+    "FBC Melgar II", "Sporting Company", "Nacional FBC Mollendo", "Valle Sagrado FC", "ANBA",
+    "Club Cienciano II", "Patriotas FC Tacna", "Corazón de León Alto Rendimiento", "Defensor Arguedas"
   ]},
 ];
 

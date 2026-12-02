@@ -2,6 +2,7 @@ import type { EditorDatabase } from "./editor-data";
 import type { SeasonFixture, SeasonCompetitionType } from "./season";
 import { southAmerica2026Competitions } from "../importer/transfermarkt-regions";
 import { getReal2026Groups, resolveRealGroups } from "./real-2026-groups";
+import { getReal2026Roster, resolveRealRosterClubs } from "./real-2026-rosters";
 
 /**
  * Data-driven format definitions for South American domestic competitions.
@@ -307,11 +308,19 @@ export function getSaCompetitionFormat(competitionId: string): SaCompetitionForm
   return SA_COMPETITION_FORMATS[competitionId];
 }
 
-function participantsForSaCompetition(database: EditorDatabase, sourceCompetitionId: string, format: SaCompetitionFormat) {
+function participantsForSaCompetition(database: EditorDatabase, sourceCompetitionId: string, format: SaCompetitionFormat, season?: number) {
+  const manifest = southAmerica2026Competitions.find((c) => c.id === sourceCompetitionId);
+  if (season === 2026) {
+    const roster = getReal2026Roster(sourceCompetitionId);
+    if (roster) {
+      const resolved = resolveRealRosterClubs(database, roster, manifest?.country);
+      if (resolved.length >= 2) return seededOrder(resolved);
+    }
+  }
+
   const direct = database.clubs.filter((club) => club.sourceCompetitionId === sourceCompetitionId);
   if (direct.length >= 2) return seededOrder(direct);
 
-  const manifest = southAmerica2026Competitions.find((c) => c.id === sourceCompetitionId);
   if (!manifest) return seededOrder(direct);
 
   if (format.kind === "knockout-cup") {
@@ -331,7 +340,11 @@ function participantsForSaCompetition(database: EditorDatabase, sourceCompetitio
 export function buildSaTournament(database: EditorDatabase, season: number, competitionId: string, competitionName: string, sourceCompetitionId: string, managerClubId?: string): { registration: SaTournamentRegistration; fixtures: SeasonFixture[] } | null {
   const format = SA_COMPETITION_FORMATS[sourceCompetitionId];
   if (!format) return null;
-  const clubs = participantsForSaCompetition(database, sourceCompetitionId, format);
+  let clubs = participantsForSaCompetition(database, sourceCompetitionId, format, season);
+  if (managerClubId && !clubs.some((club) => club.id === managerClubId)) {
+    const managed = database.clubs.find((club) => club.id === managerClubId);
+    if (managed) clubs = seededOrder([...clubs, managed]);
+  }
   if (clubs.length < 2) return null;
 
   const type: SeasonCompetitionType = format.kind === "knockout-cup" ? "cup" : "league";
@@ -345,7 +358,7 @@ export function buildSaTournament(database: EditorDatabase, season: number, comp
   } else if (format.kind === "groups-knockout") {
     const real = season === 2026 ? getReal2026Groups(competitionId) ?? getReal2026Groups(`league:${sourceCompetitionId}`) : null;
     const resolvedReal = real ? resolveRealGroups(database, real) : null;
-    const useReal = resolvedReal && resolvedReal.length > 0 && resolvedReal.every((g) => g.clubIds.length > 0);
+    const useReal = resolvedReal && resolvedReal.length > 0 && resolvedReal.every((g) => g.clubIds.length > 0) && (!managerClubId || resolvedReal.some((g) => g.clubIds.includes(managerClubId)));
     if (useReal) {
       for (const g of resolvedReal!) {
         const groupClubs = g.clubIds

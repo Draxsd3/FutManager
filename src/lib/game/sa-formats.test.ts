@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { createDefaultDatabase, type EditorDatabase } from "./editor-data";
 import { southAmerica2026Competitions } from "../importer/transfermarkt-regions";
 import { SA_COMPETITION_FORMATS, buildSaTournament, getSaCompetitionFormat } from "./sa-formats";
+import { PLI3_2026_GROUPS, VN2A_2026_GROUPS, resolveRealGroups } from "./real-2026-groups";
 import { advanceTournaments } from "./tournament-progression";
 import { completeCareerFixture, createCareerSeason, getCompetitionStandings, nextCareerFixture, type CareerSeason } from "./season";
 
@@ -41,6 +42,28 @@ describe("SA competition formats", () => {
       expect(getSaCompetitionFormat(comp.id), comp.id).toBeDefined();
       expect(SA_COMPETITION_FORMATS[comp.id].description.length).toBeGreaterThan(10);
     }
+  });
+
+  it("keeps the official 2026 groups for Venezuela and Peru", () => {
+    const db = createDefaultDatabase();
+    const template = db.clubs[0];
+    const groups = [...VN2A_2026_GROUPS, ...PLI3_2026_GROUPS];
+    const names = [...new Set(groups.flatMap((group) => group.clubs))];
+    db.clubs = names.map((name, index) => ({
+      ...template,
+      id: `official-${index}`,
+      name,
+      shortName: name,
+      country: index < new Set(VN2A_2026_GROUPS.flatMap((group) => group.clubs)).size ? "Venezuela" : "Peru",
+      division: "Sem divisão nacional",
+      state: undefined,
+    }));
+    db.players = [];
+
+    const venezuela = resolveRealGroups(db, VN2A_2026_GROUPS);
+    expect(venezuela.map((group) => group.clubIds.length)).toEqual([9, 8]);
+    const peru = resolveRealGroups(db, PLI3_2026_GROUPS);
+    expect(peru.map((group) => group.clubIds.length)).toEqual([9, 10, 9, 9]);
   });
 
   it("builds round-robin league (CHI Liga de Primera) with double round-robin", () => {

@@ -35,12 +35,15 @@ describe("regulamentos brasileiros 2026", () => {
     expect(built).not.toBeNull();
     expect(built.registration.incomplete).toEqual([]);
     const fixtures = built.fixtures.filter(f => f.stage === "groups");
-    const count = rules.pairing === "paulista" ? 8 : rules.pairing === "within" ? 4 : rules.groups.flat().length - rules.groups[0].length;
-    expect(new Set(fixtures.map(f => f.competitionRound)).size).toBe(rules.pairing === "within" ? 5 : count);
+    const groupSize = rules.groups[0].length;
+    const count = rules.pairing === "paulista" ? 8 : rules.pairing === "within" ? groupSize - 1 : rules.groups.flat().length - rules.groups[0].length;
+    const rounds = rules.pairing === "paulista" ? 8 : rules.pairing === "within" ? (groupSize % 2 === 0 ? groupSize - 1 : groupSize) : count;
+    expect(new Set(fixtures.map(f => f.competitionRound)).size).toBe(rounds);
     for (const club of db.clubs) {
       const games = fixtures.filter(f => [f.homeClubId,f.awayClubId].includes(club.id));
       expect(games).toHaveLength(count);
-      expect(games.filter(f => f.homeClubId === club.id)).toHaveLength(count/2);
+      const homeGames = games.filter(f => f.homeClubId === club.id).length;
+      expect([Math.floor(count/2), Math.ceil(count/2)]).toContain(homeGames);
       expect(new Set(games.map(f => f.homeClubId === club.id ? f.awayClubId : f.homeClubId)).size).toBe(count);
       const group = built.registration.groups.find(g => g.clubIds.includes(club.id))!;
       if (rules.pairing !== "paulista") expect(games.every(f => group.clubIds.includes(f.homeClubId) && group.clubIds.includes(f.awayClubId))).toBe(rules.pairing === "within");

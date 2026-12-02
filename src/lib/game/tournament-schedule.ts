@@ -24,7 +24,8 @@ export function buildRegisteredTournament(database: EditorDatabase, season: numb
     return club ? [club] : [];
   }));
   // Miniature/custom databases keep their established simulation. Never call that an official registration.
-  if (members.flat().length < Math.min(8, eligible.length) || members.some(group => !group.length)) return null;
+  const minimum = isD ? Math.min(8, eligible.length) : 2;
+  if (members.flat().length < minimum || members.some(group => !group.length)) return null;
   const registration: TournamentRegistration = { competitionId, format, incomplete, groups: members.map((clubs, index) => ({ name: isD ? `Grupo A${index + 1}` : `${format.pairing === "paulista" ? "Pote" : "Grupo"} ${String.fromCharCode(65 + index)}`, clubIds: clubs.map(club => club.id) })) };
   const base = { season, competitionId, competitionName, type: isD ? "league" as const : "state" as const, ...(state ? { state } : { division: "Série D" as const }) };
   let fixtures: SeasonFixture[] = [];
