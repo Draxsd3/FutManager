@@ -621,7 +621,7 @@ export function GameBoard({ userId, email, onSignOut, initialPage = "menu" }: { 
     }
   }
 
-  function buildMatchSimContext(prep: MatchPreparation, currentEvents: MatchEvent[], currentParticipation: MatchParticipation, currentMinute: number, currentHome: number, currentAway: number) {
+  function buildMatchSimContext(prep: MatchPreparation, currentEvents: MatchEvent[], currentParticipation: MatchParticipation, currentMinute: number) {
     const nextMinute = Math.min(prep.rules.durationMinutes, currentMinute + 1);
     const previousEvent = [...currentEvents].reverse().find((item) => item.scene);
     const previous = previousEvent?.scene;
@@ -633,7 +633,7 @@ export function GameBoard({ userId, email, onSignOut, initialPage = "menu" }: { 
   }
 
   function simulateMatchMinute(prep: MatchPreparation, currentEvents: MatchEvent[], currentParticipation: MatchParticipation, currentMinute: number, currentHome: number, currentAway: number, penaltyTakerIndex?: number) {
-    const { nextMinute, previous, snapshot, kickoffSide, restart } = buildMatchSimContext(prep, currentEvents, currentParticipation, currentMinute, currentHome, currentAway);
+    const { nextMinute, previous, snapshot, kickoffSide, restart } = buildMatchSimContext(prep, currentEvents, currentParticipation, currentMinute);
     const event = simulateAction({
       minute: nextMinute,
       score: { home: currentHome, away: currentAway },
@@ -687,7 +687,7 @@ export function GameBoard({ userId, email, onSignOut, initialPage = "menu" }: { 
   useEffect(() => {
     if (page !== "matchOverview" || !matchRunning || detailOpen || minute >= 90 || !matchPreparation || pendingPenalty) return;
     const timer = window.setTimeout(() => {
-      const { nextMinute, restart } = buildMatchSimContext(matchPreparation, events, participation, minute, homeScore, awayScore);
+      const { nextMinute, restart } = buildMatchSimContext(matchPreparation, events, participation, minute);
       const managedSentOffIds = new Set(events.filter((item) => item.card === "red" && item.scene?.team === "home" && item.actorId !== undefined).map((item) => item.actorId!));
       if (restart?.kind === "penalty" && restart.side === "home" && startersData.some((p) => !managedSentOffIds.has(p.id))) {
         setMatchRunning(false);
@@ -698,6 +698,7 @@ export function GameBoard({ userId, email, onSignOut, initialPage = "menu" }: { 
       applyMatchEvent(nextMinute, event, cpuEvents, cpuAfter, matchPreparation, events, homeScore, awayScore, participation);
     }, 700 / matchSpeed);
     return () => window.clearTimeout(timer);
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- applyMatchEvent/buildMatchSimContext/simulateMatchMinute are render-local helpers over the same state.
   }, [lineupDate, cpuRoster, opponentSquad, detailOpen, matchRunning, matchSpeed, minute, opponent, opponentFormation, opponentStarters, page, startersData, formation, manualPositions, style, marking, focus, matchPreparation, events, participation, starters, squad, club, round, homeScore, awayScore, userIsHome, activeFixture, competitionSeason, database, careerDatabase, managedClubRecord, matchKey, coach, budget, activeSaveId, playerCareers, pendingPenalty]);
 
   useEffect(() => {
@@ -739,9 +740,12 @@ export function GameBoard({ userId, email, onSignOut, initialPage = "menu" }: { 
       .map((player) => ({ name: player.playerName, club: player.club, rating: player.rating ?? 0, played: player.played, role: playersById.get(player.playerId)?.primaryPosition ?? "M" }));
     const careerCompetitionData: Record<string, CareerCompetitionView> = {};
     const clubsById = new Map(database?.clubs.map(item => [item.id, item]) ?? []);
-    for (const competitionId of new Set((competitionSeason?.fixtures ?? []).map((fixture) => fixture.competitionId))) {
+    const seasonCompIds = new Set((competitionSeason?.fixtures ?? []).map((fixture) => fixture.competitionId));
+    for (const t of competitionSeason?.tournaments ?? []) seasonCompIds.add(t.competitionId);
+    for (const competitionId of seasonCompIds) {
       const competitionFixtures = (competitionSeason?.fixtures ?? []).filter((fixture) => fixture.competitionId === competitionId && fixture.status !== "cancelled");
-      const metadata = competitionFixtures[0];
+      const registration = competitionSeason?.tournaments?.find((t) => t.competitionId === competitionId);
+      const metadata = competitionFixtures[0] ?? (registration ? { type: competitionId.startsWith("international:") ? "continental" as const : competitionId.startsWith("cup:") || competitionId.includes("Copa") ? "cup" as const : "league" as const, season: competitionSeason?.season ?? 2026 } : undefined);
       if (!metadata) continue;
       const standings = metadata.type === "cup" ? [] : getCompetitionStandings(competitionSeason?.fixtures ?? [], competitionId)
         .map(({ club, played, wins, draws, losses, goalsFor, goalsAgainst, points }) => ({ club, played, wins, draws, losses, goalsFor, goalsAgainst, points }));
