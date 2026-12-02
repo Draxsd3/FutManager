@@ -49,5 +49,17 @@ export function CompetitionBracket({ fixtures }: { fixtures: RoundFixture[] }) {
   </section>;
 }
 export function CompetitionGroups({ groups }: { groups: { name: string; table: TableRow[] }[] }) {
-  return <div className={styles.groupGrid}>{groups.map(group => <section className={styles.tableWrap} key={group.name}><h3>{group.name}</h3><table><caption className={styles.srOnly}>Classificação de {group.name}</caption><thead><tr>{["#", "Clube", "PTS", "J", "V", "E", "D", "SG"].map(label => <th key={label}>{label}</th>)}</tr></thead><tbody>{group.table.map((row, index) => <tr key={row.club}><td>{index + 1}</td><th scope="row"><span><Crest club={row.club} size="sm" />{row.club}</span></th>{[row.points, row.played, row.wins, row.draws, row.losses, row.goalsFor - row.goalsAgainst].map((value, i) => <td key={i}>{value}</td>)}</tr>)}</tbody></table></section>)}</div>;
+  const [selected, setSelected] = useState(groups[0]?.name ?? "");
+  const activeName = groups.some((g) => g.name === selected) ? selected : (groups[0]?.name ?? "");
+  const active = groups.find((g) => g.name === activeName) ?? groups[0];
+  if (!active) return null;
+  return <div className={styles.groupWrap}>
+    {groups.length > 1 && <div className={styles.groupTabs} role="tablist" aria-label="Grupos">
+      {groups.map((group) => <button key={group.name} type="button" role="tab" aria-selected={activeName === group.name} className={activeName === group.name ? `${styles.groupTab} ${styles.groupTabActive}` : styles.groupTab} onClick={() => setSelected(group.name)}>{group.name}</button>)}
+    </div>}
+    <section className={styles.tableWrap} key={active.name}>
+      <h3>{active.name}</h3>
+      <table><caption className={styles.srOnly}>Classificação de {active.name}</caption><thead><tr>{["#", "Clube", "PTS", "J", "V", "E", "D", "SG"].map(label => <th key={label}>{label}</th>)}</tr></thead><tbody>{active.table.map((row, index) => <tr key={row.club}><td>{index + 1}</td><th scope="row"><span><Crest club={row.club} size="sm" />{row.club}</span></th>{[row.points, row.played, row.wins, row.draws, row.losses, row.goalsFor - row.goalsAgainst].map((value, i) => <td key={i}>{value}</td>)}</tr>)}</tbody></table>
+    </section>
+  </div>;
 }

@@ -224,9 +224,11 @@ it("opens actual groups for Série D and offers its persisted knockout rounds se
       { name: "Grupo A8", table: [{ club: "ABC", played: 1, wins: 0, draws: 1, losses: 0, goalsFor: 0, goalsAgainst: 0, points: 1 }] },
     ], formatNote: "16 grupos de 6 · Inscrição incompleta neste universo: Laguna.", table: [], fixtures: [], topScorers: [], topRatings: [], matchesPlayed: 2, goals: 2 } }}
     table={[]} topScorers={[]} topRatings={[]} fixtures={[]} round={1} onClose={vi.fn()} />);
-  expect(screen.getByText("Grupo A1")).toBeTruthy();
-  expect(screen.getByText("Grupo A8")).toBeTruthy();
-  expect(screen.getAllByRole("table")).toHaveLength(2);
+  expect(screen.getByRole("tab", { name: "Grupo A1" })).toBeTruthy();
+  expect(screen.getByRole("tab", { name: "Grupo A8" })).toBeTruthy();
+  expect(screen.getAllByRole("table")).toHaveLength(1);
+  fireEvent.click(screen.getByRole("tab", { name: "Grupo A8" }));
+  expect(screen.getByRole("heading", { name: "Grupo A8" })).toBeTruthy();
   expect(screen.getByRole("note").textContent).toContain("Laguna");
   fireEvent.click(screen.getByRole("button", { name: "Mata-mata" }));
   expect(screen.getByRole("region", { name: "Confrontos do mata-mata" })).toBeTruthy();

@@ -142,6 +142,7 @@ export function CompetitionCenter({
     if (!grouped || !selected) return;
     // eslint-disable-next-line react-hooks/set-state-in-effect -- sync default expansion keeps group visible on initial render/tests
     setExpandedGroup(selected.location);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- selected object identity changes; id/location are the stable keys
   }, [grouped, selected?.id, selected?.location]);
   const careerData = selected ? careerCompetitionData?.[selected.id] : undefined;
   const isActive = !!careerData || selected?.id === activeId;
