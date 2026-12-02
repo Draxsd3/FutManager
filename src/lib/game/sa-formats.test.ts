@@ -3,7 +3,7 @@ import { createDefaultDatabase, type EditorDatabase } from "./editor-data";
 import { southAmerica2026Competitions } from "../importer/transfermarkt-regions";
 import { SA_COMPETITION_FORMATS, buildSaTournament, getSaCompetitionFormat } from "./sa-formats";
 import { advanceTournaments } from "./tournament-progression";
-import { completeCareerFixture, createCareerSeason, getCompetitionStandings, nextCareerFixture } from "./season";
+import { completeCareerFixture, createCareerSeason, getCompetitionStandings, nextCareerFixture, type CareerSeason } from "./season";
 
 function saDb(sourceCompetitionId: string, count?: number): EditorDatabase {
   const db = createDefaultDatabase();

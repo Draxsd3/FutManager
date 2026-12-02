@@ -1,12 +1,14 @@
 "use client";
 
-import { useEffect, useId, useRef, useState, type CSSProperties, type KeyboardEvent } from "react";
+import { useId, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent } from "react";
 import type { EditorClub } from "@/lib/game/editor-data";
 import { divisionKeys, type DivisionKey } from "@/lib/game/mock-data";
 import { GameLogo } from "@/components/ui/game-logo";
 import { Crest } from "@/components/ui/club-sidebar";
 import { clubThemeStyle } from "@/components/ui/app-shell";
 import styles from "./new-career-screen.module.css";
+
+const BRAZILIAN_DIVISIONS: DivisionKey[] = divisionKeys.filter((d): d is DivisionKey => d !== "Sem divisão nacional");
 
 export function NewCareerScreen({ coach, setCoach, division, setDivision, club, setClub, onStart, onBack, availableClubs }: {
   coach: string;
@@ -19,13 +21,42 @@ export function NewCareerScreen({ coach, setCoach, division, setDivision, club, 
   onBack: () => void;
   availableClubs: EditorClub[];
 }) {
-  const divisionClubs = availableClubs.filter((item) => item.division === division);
+  const countries = useMemo(() => {
+    const set = new Set(availableClubs.map((c) => c.country).filter(Boolean));
+    const list = [...set].sort((a, b) => a.localeCompare(b, "pt-BR"));
+    if (list.includes("Brasil")) return ["Brasil", ...list.filter((c) => c !== "Brasil")];
+    return list.length ? list : ["Brasil"];
+  }, [availableClubs]);
+
   const selectedClub = availableClubs.find((item) => item.name === club);
+  const [country, setCountry] = useState<string>(() => selectedClub?.country ?? "Brasil");
+  const activeCountry = countries.includes(country) ? country : (selectedClub?.country ?? countries[0] ?? "Brasil");
+
+  const clubsForSelection = useMemo(() => {
+    if (activeCountry === "Brasil") return availableClubs.filter((item) => item.country === "Brasil" && item.division === division);
+    return availableClubs.filter((item) => item.country === activeCountry);
+  }, [activeCountry, availableClubs, division]);
+
   const clubColor = selectedClub?.primaryColor ?? "#d4ad64";
   const style = {
     ...(selectedClub ? clubThemeStyle(selectedClub.name, selectedClub) : { "--team-accent": "#d4ad64", "--team-accent-text": "#15161b" }),
     "--club-color": clubColor,
   } as CSSProperties & Record<`--${string}`, string>;
+
+  const selectCountry = (nextCountry: string) => {
+    setCountry(nextCountry);
+    if (nextCountry === "Brasil") {
+      const nextDivision = BRAZILIAN_DIVISIONS.includes(division) ? division : BRAZILIAN_DIVISIONS[0];
+      setDivision(nextDivision);
+      const first = availableClubs.find((item) => item.country === "Brasil" && item.division === nextDivision);
+      setClub(first?.name ?? "");
+    } else {
+      setDivision("Sem divisão nacional");
+      const first = availableClubs.find((item) => item.country === nextCountry);
+      setClub(first?.name ?? "");
+    }
+  };
+
   return <main className={styles.screen} style={style}>
     <header className={styles.topbar}>
       <div className={styles.brand}><GameLogo /> FUTMANAGER <i>·</i> NOVA CARREIRA</div>
@@ -37,11 +68,13 @@ export function NewCareerScreen({ coach, setCoach, division, setDivision, club, 
         <h1 id="career-title">Todo clube<br/>começa com <em>uma decisão.</em></h1>
         <p className={styles.intro}>Escolha onde sua história vai acontecer. O resto se decide em campo.</p>
         <div className={styles.fields}>
-          <Field label="País"><input value="Brasil" disabled readOnly /></Field>
-          <label className={styles.field}><span>Divisão</span><select value={division} onChange={(event) => { const next = event.target.value as DivisionKey; setDivision(next); setClub(availableClubs.find((item) => item.division === next)?.name ?? ""); }}>
-            {divisionKeys.map((item) => <option key={item}>{item}</option>)}
+          <label className={styles.field}><span>País</span><select value={activeCountry} onChange={(event) => selectCountry(event.target.value)}>
+            {countries.map((item) => <option key={item}>{item}</option>)}
           </select></label>
-          <ClubSelector key={division} clubs={divisionClubs} value={club} onChange={setClub} />
+          {activeCountry === "Brasil" ? <label className={styles.field}><span>Divisão</span><select value={division} onChange={(event) => { const next = event.target.value as DivisionKey; setDivision(next); setClub(availableClubs.find((item) => item.country === "Brasil" && item.division === next)?.name ?? ""); }}>
+            {BRAZILIAN_DIVISIONS.map((item) => <option key={item}>{item}</option>)}
+          </select></label> : <Field label="Divisão"><input value="Sem divisão nacional" disabled readOnly /></Field>}
+          <ClubSelector key={`${activeCountry}:${division}`} clubs={clubsForSelection} value={club} onChange={setClub} />
           <label className={`${styles.field} ${styles.coachField}`}><span>Nome do técnico</span><input value={coach} onChange={(event) => setCoach(event.target.value)} placeholder="Seu nome" autoComplete="name" /></label>
         </div>
         <div className={styles.formFooter}>
@@ -51,13 +84,13 @@ export function NewCareerScreen({ coach, setCoach, division, setDivision, club, 
       </section>
       <aside className={styles.clubCard} aria-label="Clube selecionado">
         <div className={styles.cardGrid} aria-hidden="true" />
-        <div className={styles.cardTop}><span>O SEU VESTIÁRIO</span><span>BR · 2026</span></div>
+        <div className={styles.cardTop}><span>O SEU VESTIÁRIO</span><span>{activeCountry === "Brasil" ? "BR" : activeCountry.slice(0, 3).toUpperCase()} · 2026</span></div>
         {selectedClub ? <>
           <div className={styles.crestStage}><span className={styles.orbit} /><Crest club={selectedClub.name} /><span className={styles.cardIndex}>FM / {String(availableClubs.indexOf(selectedClub) + 1).padStart(3, "0")}</span></div>
-          <div className={styles.clubIdentity}><p>{selectedClub.state ?? "BRASIL"} <span>·</span> {selectedClub.division}</p><h2>{selectedClub.name}</h2><span className={styles.clubCoach}>{selectedClub.coachName ? `Comando atual · ${selectedClub.coachName}` : "Um escudo. Uma cidade. Uma história."}</span></div>
+          <div className={styles.clubIdentity}><p>{selectedClub.state ?? selectedClub.country.toUpperCase()} <span>·</span> {selectedClub.division}</p><h2>{selectedClub.name}</h2><span className={styles.clubCoach}>{selectedClub.coachName ? `Comando atual · ${selectedClub.coachName}` : "Um escudo. Uma cidade. Uma história."}</span></div>
           <div className={styles.stadiumInfo}><div><span>CASA</span><b>{selectedClub.stadiumName}</b></div><div><span>CAPACIDADE</span><b>{selectedClub.stadiumCapacity.toLocaleString("pt-BR")}</b></div></div>
           <div className={styles.cardBottom}><span>PREPARE-SE PARA O APITO</span><span className={styles.clubStripe} /></div>
-        </> : <p className={styles.noClub}>Nenhum clube disponível nesta divisão.</p>}
+        </> : <p className={styles.noClub}>Nenhum clube disponível nesta seleção.</p>}
       </aside>
     </div>
   </main>;
