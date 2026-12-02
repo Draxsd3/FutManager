@@ -33,6 +33,10 @@ import {
   competitionCategories,
   type CompetitionCategory,
 } from "@/lib/game/competitions";
+import { buildSaTournament } from "@/lib/game/sa-formats";
+import { buildContinentalTournament, deriveContinentalQualification, isContinentalCompetition } from "@/lib/game/continental";
+import { buildRegisteredTournament } from "@/lib/game/tournament-schedule";
+import { southAmerica2026Competitions } from "@/lib/importer/transfermarkt-regions";
 import { Crest } from "./club-sidebar";
 import { ClassicIcon } from "./classic-icon";
 import styles from "./competition-center.module.css";
@@ -145,15 +149,60 @@ export function CompetitionCenter({
     // eslint-disable-next-line react-hooks/exhaustive-deps -- selected object identity changes; id/location are the stable keys
   }, [grouped, selected?.id, selected?.location]);
   const careerData = selected ? careerCompetitionData?.[selected.id] : undefined;
+  const syntheticGroups = useMemo(() => {
+    if (!selected) return [] as { name: string; table: TableRow[] }[];
+    try {
+      const seasonYear = careerData?.seasonYear ?? 2026;
+      const emptyRow = (name: string): TableRow => ({ club: name, played: 0, wins: 0, draws: 0, losses: 0, goalsFor: 0, goalsAgainst: 0, points: 0 });
+      const groupsFrom = (gs: { name: string; clubIds: string[] }[]) =>
+        gs.map((g) => ({ name: g.name, table: g.clubIds.map((id) => emptyRow(database.clubs.find((c) => c.id === id)?.name ?? id)) }));
+      if (isContinentalCompetition(selected.id)) {
+        const q = deriveContinentalQualification(database, seasonYear);
+        const ids = selected.id.includes("Libertadores") ? q.libertadores : selected.id.includes("Sul-Americana") ? q.sudamericana : q.recopa ? [q.recopa.libertadoresWinnerId, q.recopa.sudamericanaWinnerId] : [];
+        const built = buildContinentalTournament({ database, season: seasonYear, competitionId: selected.id, clubIds: ids });
+        if (built?.registration.groups?.length) return groupsFrom(built.registration.groups);
+      }
+      const sa = southAmerica2026Competitions.find((c) => c.id === selected.id || selected.id.endsWith(":" + c.id));
+      if (sa) {
+        const built = buildSaTournament(database, seasonYear, sa.id, sa.name, sa.id, database.clubs.find((c) => c.sourceCompetitionId === sa.id)?.id ?? database.clubs[0]?.id ?? "");
+        if (built?.registration.groups?.length) {
+          const g = built.registration.groups;
+          if (g.length === 1 && ["Tabela","Copa","Final"].includes(g[0].name)) return [] as { name: string; table: TableRow[] }[];
+          return groupsFrom(g);
+        }
+      }
+      const isD = selected.id === "league:Brasil:Série D";
+      const stateName = selected.id.startsWith("state:") ? selected.id.slice("state:".length) : undefined;
+      if (isD || stateName) {
+        const built = buildRegisteredTournament(database, seasonYear, selected.id, selected.name, stateName);
+        if (built?.registration.groups?.length) {
+          const g = built.registration.groups;
+          if (g.length === 1 && ["Tabela","Copa"].includes(g[0].name)) return [] as { name: string; table: TableRow[] }[];
+          return groupsFrom(g);
+        }
+      }
+    } catch { /* ignore */ }
+    return [] as { name: string; table: TableRow[] }[];
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- selected.id/name are stable keys; selected object identity changes each render
+  }, [selected?.id, selected?.name, careerData?.groups, careerData?.seasonYear, database]);
+  const groups = (() => {
+    const real = careerData?.groups ?? [];
+    const syn = syntheticGroups;
+    if (!syn.length) return real;
+    if (real.length >= syn.length) return real;
+    // Prefer synthetic structure but merge any real standings by club name.
+    const realRows = new Map(real.flatMap((g) => g.table.map((r) => [r.club.toLocaleLowerCase("pt-BR"), r])));
+    return syn.map((g) => ({ ...g, table: g.table.map((r) => realRows.get(r.club.toLocaleLowerCase("pt-BR")) ?? r) }));
+  })();
   const isActive = !!careerData || selected?.id === activeId;
   const effectiveTable = careerData?.table ?? table;
   const effectiveFixtures = careerData?.fixtures ?? fixtures;
   const effectiveScorers = careerData?.topScorers ?? topScorers;
   const effectiveRatings = careerData?.topRatings ?? topRatings;
   const isKnockout = careerData?.hasKnockout || careerData?.type === "cup" || selected?.id === "national:Copa do Brasil";
-  const visibleScope = scope === "table" && !careerData?.qualifiesOverall && careerData?.groups?.length
+  const visibleScope = scope === "table" && groups.length
     ? "groups"
-    : scope === "table" && isKnockout && !careerData?.qualifiesOverall
+    : scope === "table" && isKnockout
       ? "bracket"
       : scope;
   const rows = selected
@@ -298,7 +347,7 @@ export function CompetitionCenter({
                 >
                   {[
                     ...(!isKnockout || careerData?.qualifiesOverall ? [{ id: "table", label: "Classificação" }] : []),
-                    ...(careerData?.groups?.length ? [{ id: "groups", label: "Fase de grupos" }] : []),
+                    ...(groups.length ? [{ id: "groups", label: "Fase de grupos" }] : []),
                     ...(isKnockout ? [{ id: "bracket", label: "Mata-mata" }] : []),
                     { id: "rounds", label: "Rodadas" },
                     { id: "stats", label: "Estatísticas" },
@@ -420,7 +469,7 @@ export function CompetitionCenter({
                         </p>
                       </>
                     )}
-                    {visibleScope === "groups" && <CompetitionGroups groups={careerData?.groups ?? []} />}
+                    {visibleScope === "groups" && <CompetitionGroups groups={groups} />}
                     {visibleScope === "bracket" && <CompetitionBracket fixtures={isActive ? effectiveFixtures : []} />}
                     {visibleScope === "rounds" && (
                       <>
