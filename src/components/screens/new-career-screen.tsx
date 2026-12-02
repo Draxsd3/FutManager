@@ -1,6 +1,6 @@
 "use client";
 
-import { useId, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent } from "react";
+import { useEffect, useId, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent } from "react";
 import type { EditorClub } from "@/lib/game/editor-data";
 import { divisionKeys, type DivisionKey } from "@/lib/game/mock-data";
 import { GameLogo } from "@/components/ui/game-logo";
