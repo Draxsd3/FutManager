@@ -151,7 +151,11 @@ export function CompetitionCenter({
   const effectiveScorers = careerData?.topScorers ?? topScorers;
   const effectiveRatings = careerData?.topRatings ?? topRatings;
   const isKnockout = careerData?.hasKnockout || careerData?.type === "cup" || selected?.id === "national:Copa do Brasil";
-  const visibleScope = scope === "table" && isKnockout && !careerData?.qualifiesOverall ? (careerData?.groups?.length ? "groups" : "bracket") : scope;
+  const visibleScope = scope === "table" && !careerData?.qualifiesOverall && careerData?.groups?.length
+    ? "groups"
+    : scope === "table" && isKnockout && !careerData?.qualifiesOverall
+      ? "bracket"
+      : scope;
   const rows = selected
     ? [...(careerData?.type === "league" && careerData.table.length ? careerData.table.map(row => row.club) : selected.clubs)]
         .map((name) => ({
