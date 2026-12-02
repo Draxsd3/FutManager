@@ -119,6 +119,30 @@ it("não inventa inscritos ausentes nem inclui automaticamente todos os clubes d
   expect(stateGames.fixtures.some(f => f.homeClubId === "not-registered" || f.awayClubId === "not-registered")).toBe(false);
 });
 
+it("Paulista 2026 reproduz as 64 partidas reais da primeira fase", () => {
+  const state = "São Paulo";
+  const db = databaseFor(STATE_FORMATS_2026[state].groups, state);
+  const built = buildRegisteredTournament(db, 2026, `state:${state}`, state, state)!;
+  expect(built.registration.incomplete).toEqual([]);
+  const fixtures = built.fixtures.filter(f => f.stage === "groups");
+  expect(fixtures).toHaveLength(64);
+  expect(new Set(fixtures.map(f => f.competitionRound)).size).toBe(8);
+  for (let round = 1; round <= 8; round++) {
+    const games = fixtures.filter(f => f.competitionRound === round);
+    expect(games).toHaveLength(8);
+    expect(new Set(games.flatMap(f => [f.homeClubId, f.awayClubId])).size).toBe(16);
+  }
+  expect(new Set(fixtures.map(f => [f.home, f.away].sort().join(" x "))).size).toBe(64);
+  expect(fixtures.some(f => f.home === "Corinthians" && f.away === "Ponte Preta")).toBe(true);
+  expect(fixtures.some(f => f.home === "São Paulo" && f.away === "Santos")).toBe(true);
+  expect(fixtures.some(f => f.home === "Palmeiras" && f.away === "São Paulo")).toBe(true);
+  for (const club of db.clubs) {
+    const games = fixtures.filter(f => [f.homeClubId, f.awayClubId].includes(club.id));
+    expect(games).toHaveLength(8);
+    expect(games.filter(f => f.homeClubId === club.id)).toHaveLength(4);
+  }
+});
+
 it("Cearense: segunda fase zera os pontos e concede dois mandos aos líderes e ao melhor segundo", () => {
   const state = "Ceará", db = databaseFor(STATE_FORMATS_2026[state].groups,state);
   const built = buildRegisteredTournament(db,2026,`state:${state}`,state,state)!;
