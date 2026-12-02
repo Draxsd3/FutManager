@@ -1,6 +1,7 @@
 import { resolveRegisteredClub, STATE_FORMATS_2026 } from "./tournament-formats";
 import type { EditorDatabase } from "./editor-data";
 import { southAmerica2026Competitions } from "../importer/transfermarkt-regions";
+import { deriveContinentalQualification } from "./continental";
 import { getSaCompetitionFormat } from "./sa-formats";
 
 export type CompetitionCategory =
@@ -132,6 +133,17 @@ export function buildCompetitionCatalog(
     };
   });
 
+  let continentalClubs: { libertadores: string[]; sudamericana: string[]; recopa: string[] } = { libertadores: [], sudamericana: [], recopa: [] };
+  try {
+    const q = deriveContinentalQualification(database, 2026);
+    const nameOf = (id: string) => database.clubs.find((c) => c.id === id)?.name ?? id;
+    continentalClubs = {
+      libertadores: q.libertadores.map(nameOf),
+      sudamericana: q.sudamericana.map(nameOf),
+      recopa: (q.recopa ? [q.recopa.libertadoresWinnerId, q.recopa.sudamericanaWinnerId] : []).map(nameOf),
+    };
+  } catch { /* catalog should still render */ }
+
   const continental: CompetitionEntry[] = [
     {
       id: "international:CONMEBOL Libertadores",
@@ -139,7 +151,7 @@ export function buildCompetitionCatalog(
       category: "international",
       location: "América do Sul",
       format: "8 grupos de 4 · turno e returno · mata-mata ida e volta · final jogo único · referência 2026 simplificada",
-      clubs: [],
+      clubs: continentalClubs.libertadores,
     },
     {
       id: "international:CONMEBOL Sul-Americana",
@@ -147,7 +159,7 @@ export function buildCompetitionCatalog(
       category: "international",
       location: "América do Sul",
       format: "8 grupos de 4 · turno e returno · mata-mata ida e volta · final jogo único · referência 2026 simplificada",
-      clubs: [],
+      clubs: continentalClubs.sudamericana,
     },
     {
       id: "international:Recopa Sul-Americana",
@@ -155,7 +167,7 @@ export function buildCompetitionCatalog(
       category: "international",
       location: "América do Sul",
       format: "Campeão da Libertadores x Campeão da Sudamericana · ida e volta · referência",
-      clubs: [],
+      clubs: continentalClubs.recopa,
     },
   ];
 

@@ -138,6 +138,11 @@ export function CompetitionCenter({
       ).map(([location, items]) => ({ location, items }))
     : [];
   const selected = options.find((item) => item.id === selectedId) ?? options[0];
+  useEffect(() => {
+    if (!grouped || !selected) return;
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- sync default expansion keeps group visible on initial render/tests
+    setExpandedGroup(selected.location);
+  }, [grouped, selected?.id, selected?.location]);
   const careerData = selected ? careerCompetitionData?.[selected.id] : undefined;
   const isActive = !!careerData || selected?.id === activeId;
   const effectiveTable = careerData?.table ?? table;
