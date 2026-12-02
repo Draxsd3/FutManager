@@ -13,8 +13,8 @@ describe("troféus do catálogo", () => {
       if (asset !== null) {
         expect(existsSync(join(process.cwd(), "public", asset)), entry.id).toBe(true);
       }
-      // Brazilian and continental competitions must have trophy mappings.
-      if (entry.location === "Brasil" || entry.category === "international") {
+      // Brazilian, continental and South American national competitions must have trophy mappings.
+      if (entry.location === "Brasil" || entry.category === "international" || (entry.category === "national" && entry.location !== "Brasil")) {
         expect(asset, entry.id).not.toBeNull();
       }
     }
