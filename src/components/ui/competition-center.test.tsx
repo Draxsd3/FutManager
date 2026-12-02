@@ -60,6 +60,7 @@ it("browses other divisions and categories without fabricating results or regist
   fireEvent.click(screen.getByRole("button", { name: "Regional" }));
   expect(screen.getByText("Tabela ainda não disponível")).toBeTruthy();
   expect(screen.getByRole("button", { name: /Copa do Nordeste/ })).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", { name: /^▸?\s*Brasil/ }));
   expect(screen.getByRole("button", { name: /Copa Verde/ })).toBeTruthy();
   fireEvent.click(screen.getByRole("button", { name: "Estadual" }));
   fireEvent.click(screen.getByRole("button", { name: "Buscar campeonatos" }));

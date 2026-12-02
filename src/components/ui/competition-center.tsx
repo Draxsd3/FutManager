@@ -79,6 +79,7 @@ export function CompetitionCenter({
   const [search, setSearch] = useState("");
   const [formClub, setFormClub] = useState<string>();
   const [selectedRound, setSelectedRound] = useState("");
+  const [expandedGroup, setExpandedGroup] = useState<string | null>(null);
   const panel = useRef<HTMLDivElement>(null);
   const closeButton = useRef<HTMLButtonElement>(null);
   const onCloseRef = useRef(onClose);
@@ -124,7 +125,22 @@ export function CompetitionCenter({
         .toLocaleLowerCase("pt-BR")
         .includes(search.toLocaleLowerCase("pt-BR")),
   );
+  const grouped = category === "national" || category === "regional";
+  const competitionGroups = grouped
+    ? Array.from(
+        options.reduce((map, item) => {
+          const key = item.location;
+          const list = map.get(key) ?? [];
+          list.push(item);
+          map.set(key, list);
+          return map;
+        }, new Map<string, typeof options>()).entries(),
+      ).map(([location, items]) => ({ location, items }))
+    : [];
   const selected = options.find((item) => item.id === selectedId) ?? options[0];
+  useEffect(() => {
+    if (grouped && selected) setExpandedGroup(selected.location);
+  }, [grouped, selected?.id, selected?.location]);
   const careerData = selected ? careerCompetitionData?.[selected.id] : undefined;
   const isActive = !!careerData || selected?.id === activeId;
   const effectiveTable = careerData?.table ?? table;
@@ -197,7 +213,48 @@ export function CompetitionCenter({
               <input id="competition-search" ref={searchInput} type="search" hidden={!searchOpen} aria-label="Buscar campeonato" value={search} onChange={(event) => { setSearch(event.target.value); setFormClub(undefined); }} placeholder="Buscar campeonato" />
             </div>
             <div className={styles.competitionList}>
-              {options.map((item) => (
+              {grouped ? competitionGroups.map((group) => {
+                const open = expandedGroup === group.location;
+                const hasClub = group.items.some((item) => item.clubs.includes(club));
+                return (
+                  <div key={group.location} className={styles.competitionGroup}>
+                    <button
+                      type="button"
+                      className={styles.groupHeader}
+                      aria-expanded={open}
+                      onClick={() => setExpandedGroup(open ? null : group.location)}
+                    >
+                      <span className={styles.groupChevron} aria-hidden="true">{open ? "▾" : "▸"}</span>
+                      <span className={styles.groupName}>{group.location}</span>
+                      <span className={styles.groupCount}>{group.items.length}</span>
+                      {hasClub && <i title="Seu clube está neste grupo" aria-label="Grupo do seu clube">●</i>}
+                    </button>
+                    {open && <div className={styles.groupItems}>
+                      {group.items.map((item) => (
+                        <button
+                          key={item.id}
+                          aria-pressed={selected?.id === item.id}
+                          onClick={() => {
+                            setSelectedId(item.id);
+                            setScope("table"); setFormClub(undefined); setSelectedRound("");
+                          }}
+                        >
+                          <span className={styles.trophy} aria-hidden="true">
+                            {competitionTrophyAsset(item) ? <Image src={competitionTrophyAsset(item)!} alt="" width={34} height={40} unoptimized className={styles.trophyImage} /> : <ClassicIcon name="medal_award_gold" size={24} />}
+                          </span>
+                          <span>
+                            <strong>{item.name}</strong>
+                            <small>{item.location}</small>
+                          </span>
+                          {item.clubs.includes(club) && (
+                            <i title="Seu clube está nesta divisão" aria-label="Divisão do seu clube">●</i>
+                          )}
+                        </button>
+                      ))}
+                    </div>}
+                  </div>
+                );
+              }) : options.map((item) => (
                 <button
                   key={item.id}
                   aria-pressed={selected?.id === item.id}
@@ -214,12 +271,7 @@ export function CompetitionCenter({
                     <small>{item.location}</small>
                   </span>
                   {item.clubs.includes(club) && (
-                    <i
-                      title="Seu clube está nesta divisão"
-                      aria-label="Divisão do seu clube"
-                    >
-                      ●
-                    </i>
+                    <i title="Seu clube está nesta divisão" aria-label="Divisão do seu clube">●</i>
                   )}
                 </button>
               ))}
