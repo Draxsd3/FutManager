@@ -2,6 +2,7 @@ import { assessMove, contextualPriceBrl } from "./simulation/market-rules";
 import { dateAfterMonths } from "./loans";
 import { civilDate } from "./simulation/foundation";
 import { isFreeAgent } from "./player-contract";
+import { canProposeTransfer } from "./season-engine";
 import type { EditorPlayer, EditorDatabase } from "./editor-data";
 
 export type TransferKind = "sale" | "loan";
@@ -94,6 +95,10 @@ export function proposeTransfer(database: EditorDatabase, existing: TransferNego
   const seller = player && database.clubs.find((item) => item.id === player.clubId);
   const free = player ? isFreeAgent(player) : false;
   if (!player || !buyer || (!seller && !free) || seller?.id === buyer.id || !input.id) return { message: "Jogador ou clube inválido." };
+  if (input.date) {
+    const window = canProposeTransfer(input.date, Number(input.date.slice(0, 4)));
+    if (!window.allowed) return { message: window.reason ?? "Janela de transferências fechada." };
+  }
   if (player.loan?.status === "active") return { message: "Atleta em empréstimo vigente: o vínculo precisa ser resolvido antes de uma nova transferência." };
   if (existing.some((item) => item.playerId === player.id && item.buyerClubId === buyer.id && item.status !== "rejected" && item.status !== "completed")) return { message: "Já existe uma negociação ativa por este atleta." };
   const kind: TransferKind = !free && player.marketStatus === "loan" ? "loan" : "sale";
@@ -212,5 +217,27 @@ export function databaseWithCompletedTransfers(database: EditorDatabase, negotia
 }
 
 export function formatBrl(value: number) {
-  return `R$ ${Math.round(value).toLocaleString("pt-BR")}`;
+  const abs = Math.abs(value);
+  const sign = value < 0 ? "-" : "";
+  const fmt = (n: number, decimals: number) => {
+    const fixed = n.toFixed(decimals);
+    const [int, dec] = fixed.split(".");
+    const clean = dec ? dec.replace(/0+$/, "") : "";
+    return clean ? `${int.replace(".", ",")},${clean}` : int.replace(".", ",");
+  };
+  if (abs >= 1_000_000_000) {
+    const v = abs / 1_000_000_000;
+    const label = v >= 2 ? "bilhões" : "bilhão";
+    return `${sign}R$ ${fmt(v, v >= 10 ? 1 : 2)} ${label}`;
+  }
+  if (abs >= 1_000_000) {
+    const v = abs / 1_000_000;
+    const label = v >= 2 ? "milhões" : "milhão";
+    return `${sign}R$ ${fmt(v, v >= 10 ? 1 : 2)} ${label}`;
+  }
+  if (abs >= 1_000) {
+    const v = abs / 1_000;
+    return `${sign}R$ ${fmt(v, v >= 10 ? 1 : 2)} mil`;
+  }
+  return `${sign}R$ ${Math.round(abs).toLocaleString("pt-BR")}`;
 }

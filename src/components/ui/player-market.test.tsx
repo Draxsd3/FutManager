@@ -13,7 +13,7 @@ it("exibe dados reais e mantém listagem e renovação acessíveis", () => {
   vi.spyOn(window, "confirm").mockReturnValue(true);
   render(<PlayerMarket player={player} record={record} club="Clube" clubs={["Clube", "Rival"]} onAction={onAction}/>);
   expect(screen.getByText("Disponível para venda")).toBeTruthy();
-  expect(screen.getByText("R$ 12,00 mi")).toBeTruthy();
+  expect(screen.getByText("R$ 12 milhões")).toBeTruthy();
   fireEvent.click(screen.getByRole("button", { name: "Retirar da venda" }));
   expect(onAction).toHaveBeenCalledWith({ type: "unlist" });
   fireEvent.click(screen.getByRole("button", { name: "Renovação" }));

@@ -4,6 +4,7 @@ import { useState } from "react";
 import type { Player } from "@/lib/game/mock-data";
 import { positionLabel } from "@/lib/game/mock-data";
 import type { PlayerCareerRecord, PlayerMarketStatus } from "@/lib/game/career";
+import { formatBrl } from "@/lib/game/transfers";
 import { Crest } from "./club-sidebar";
 
 const statusLabel: Record<PlayerMarketStatus, string> = {
@@ -62,9 +63,10 @@ export function PlayerProfileModal({
               <Info label="Clube" value={club} />
               <Info label="Força" value={String(player.overall)} />
               <Info label="Idade" value={`${player.age} anos`} />
+              <Info label="Tipo de habilidade" value={player.abilityType ? ({finisher:"Finalizador",playmaker:"Armador",dribbler:"Driblador",speedster:"Velocista",ball_winner:"Ladrão de bola",wall:"Muralha",engine:"Motorzinho",sweeper_keeper:"Goleiro moderno",target_man:"Referência",complete:"Completo"} as Record<string,string>)[player.abilityType] ?? player.abilityType : player.traits} />
               <Info label="Qualidades" value={player.traits} />
-              <Info label="Valor" value={`R$ ${player.marketValue.toFixed(1)} mi`} />
-              <Info label="Salário" value={`R$ ${record.salary} mil`} />
+              <Info label="Valor" value={formatBrl(player.marketValue * 1_000_000)} />
+              <Info label="Salário" value={formatBrl(record.salary * 1_000)} />
             </div>
             <p className="mt-3 border border-[#777] bg-[#fffbd2] p-2 font-bold">{statusLabel[record.marketStatus]}</p>
           </aside>

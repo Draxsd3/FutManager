@@ -3,6 +3,7 @@
 import type { ClubConfidence } from "@/lib/game/confidence";
 import { positionLabel, type Player } from "@/lib/game/mock-data";
 import type { PlayerCareerRecord } from "@/lib/game/career";
+import { formatBrl } from "@/lib/game/transfers";
 import { ClubSidebar } from "@/components/ui/club-sidebar";
 import { fifaPosition, fifaPositionOrder } from "@/lib/game/fifa-position";
 import { PlayerJersey } from "@/components/ui/player-jersey";
@@ -47,7 +48,7 @@ export function HubScreen({ kit = 1, club, clubColors, coach, budget, opponent, 
               const current = record?.seasons.find((item) => item.season === season && item.club === club);
               return <tr key={player.id} onClick={() => onSelectPlayer(player.id)} onDoubleClick={() => onOpenPlayer(player.id)} className={selectedPlayer?.id === player.id ? styles.selected : undefined}>
                 <td>{fifaPosition(player)}</td><td className={styles.name}><button type="button" onClick={(event) => { event.stopPropagation(); onSelectPlayer(player.id); }} onDoubleClick={(event) => { event.stopPropagation(); onOpenPlayer(player.id); }} onKeyDown={(event) => { if (event.key === "Enter") { event.preventDefault(); onOpenPlayer(player.id); } }} title="Selecione ou dê dois cliques para abrir a ficha">{player.name}</button>{starters.includes(player.id) && <span className={styles.starter} title="Titular">XI</span>}</td>
-                <td>{player.foot}</td><td>{player.overall}</td><td><span className={styles.energy}><span style={{ width: `${Math.max(0, Math.min(100, player.energy))}%` }} /><b>{player.energy}%</b></span></td><td>{record?.salary ?? player.salary} mil</td><td>{player.marketValue.toFixed(1)}M</td><td>{current?.games ?? 0}</td><td>{current?.goals ?? 0}</td><td>{player.traits}</td><td>{player.age}</td><td>{current?.assists ?? 0}</td><td className={current?.average != null && current.average >= 7 ? styles.good : current?.average != null && current.average < 6 ? styles.low : undefined}>{current?.average?.toFixed(2).replace(".", ",") ?? "—"}</td><td>{marketLabel}{record?.transferOffers?.some(offer => offer.status === "pending") && <span className="ml-1 font-bold text-[#227347]"> · Proposta!</span>}</td>
+                <td>{player.foot}</td><td>{player.overall}</td><td><span className={styles.energy}><span style={{ width: `${Math.max(0, Math.min(100, player.energy))}%` }} /><b>{player.energy}%</b></span></td><td>{record?.salary ?? player.salary} mil</td><td>{player.marketValue.toFixed(1)}M</td><td>{current?.games ?? 0}</td><td>{current?.goals ?? 0}</td><td>{player.abilityType ? ({finisher:"Finalizador",playmaker:"Armador",dribbler:"Driblador",speedster:"Velocista",ball_winner:"Ladrão de bola",wall:"Muralha",engine:"Motorzinho",sweeper_keeper:"Goleiro moderno",target_man:"Referência",complete:"Completo"} as Record<string,string>)[player.abilityType] ?? player.traits : player.traits}</td><td>{player.age}</td><td>{current?.assists ?? 0}</td><td className={current?.average != null && current.average >= 7 ? styles.good : current?.average != null && current.average < 6 ? styles.low : undefined}>{current?.average?.toFixed(2).replace(".", ",") ?? "—"}</td><td>{marketLabel}{record?.transferOffers?.some(offer => offer.status === "pending") && <span className="ml-1 font-bold text-[#227347]"> · Proposta!</span>}</td>
               </tr>;
             })}</tbody>
           </table>
@@ -69,7 +70,7 @@ function PlayerPreview({ kit, club, clubColors, player, record, season, current,
     <div className={styles.previewStat}><span>FORÇA</span><b>{player.overall}</b></div>
     <div className={styles.previewStat}><span>ENERGIA</span><b>{player.energy}%</b><i><i style={{ width: `${Math.max(0, Math.min(100, player.energy))}%` }} /></i></div>
     <div className={styles.previewStat}><span>TEMP. {season}</span><b>{current?.games ?? 0} J · {current?.goals ?? 0} G · {current?.assists ?? 0} A</b></div>
-    <div className={styles.previewValue}><span>VALOR DE MERCADO</span><b>R$ {player.marketValue.toFixed(1)} mi</b><small>Salário {record?.salary ?? player.salary} mil{contractUntil ? ` · contrato até ${contractUntil}` : ""}</small></div>
+    <div className={styles.previewValue}><span>VALOR DE MERCADO</span><b>{formatBrl(player.marketValue * 1_000_000)}</b><small>Salário {formatBrl((record?.salary ?? player.salary) * 1_000)}{contractUntil ? ` · contrato até ${contractUntil}` : ""}</small></div>
     <button type="button" className={styles.previewButton} onClick={onOpen}>Ver ficha <span aria-hidden="true">↗</span></button>
   </section>;
 }

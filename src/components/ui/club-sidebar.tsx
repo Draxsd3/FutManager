@@ -6,6 +6,7 @@ import styles from "./club-sidebar.module.css";
 import Image from "next/image";
 import { clubThemes } from "@/lib/game/mock-data";
 import { clubCrestAsset, registeredTransfermarktCrestId, transfermarktCrestUrl } from "@/lib/game/assets";
+import { formatBrl } from "@/lib/game/transfers";
 import { ClassicIcon, type ClassicIconName } from "./classic-icon";
 
 type CrestClub = { name: string; transfermarktId?: string | null; transfermarkt?: { id?: string | null } | null; primaryColor?: string; secondaryColor?: string; shortName?: string };
@@ -57,7 +58,7 @@ export function ClubSidebar({ confidence, club, coach, budget, opponent, competi
   const awayClub = isHome ? opponent : club;
   return <aside className={styles.sidebar}>
     <div className={styles.club}><Crest club={club} size="sm"/><div><small>SEU CLUBE</small><h1>{club}</h1><p>Treinador · {coach}</p></div></div>
-    <div className={styles.balance}><span>CAIXA DISPONÍVEL</span><b>R$ {(budget / 1000).toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} <small>mi</small></b></div>
+    <div className={styles.balance}><span>CAIXA DISPONÍVEL</span><b>{formatBrl(budget * 1000)}</b></div>
     <div className={styles.trust} aria-label="Confiança estimada na carreira"><span title="Estimativa: 60% situação financeira (caixa, folha e variação desde a chegada quando disponível) e 40% confiança da torcida.">Confiança diretoria <b>{confidence ? `${confidence.board}%` : "Indisponível"}</b></span><span title="Estimativa baseada nos resultados disponíveis da carreira neste clube, com maior peso aos últimos cinco jogos.">Confiança torcida <b>{confidence ? `${confidence.fans}%` : "Indisponível"}</b></span><small className={styles.trustNote}>{confidence ? confidence.matches ? `Estimativa da carreira · ${confidence.matches} jogo${confidence.matches === 1 ? "" : "s"}` : "Sem jogos · diretoria considera finanças" : "Histórico da carreira indisponível"}</small></div>
     <button type="button" onClick={onCta} className={styles.cta}><Image src="/icons/navigation/taticas.webp" alt="" aria-hidden="true" width={52} height={52} className={styles.tacticsIcon} unoptimized /><span><small>PREPARE SUA EQUIPE</small><strong>{ctaLabel}</strong></span><b aria-hidden="true">↗</b></button>
     <section className={styles.match} aria-label="Confronto">

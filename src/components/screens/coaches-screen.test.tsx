@@ -26,7 +26,7 @@ it("exibe dados da fonte com vínculo confirmado e resultados disponíveis da ca
   expect(within(profile).getByText("22/12/1978")).toBeTruthy();
   expect(within(profile).getByText("47 anos")).toBeTruthy();
   expect(within(profile).getByText("Licença UEFA PRO")).toBeTruthy();
-  expect(within(profile).getByText("R$ 1.600.000")).toBeTruthy();
+  expect(within(profile).getByText("R$ 1,6 milhão")).toBeTruthy();
   expect(within(profile).getByText(/Estimativa visual baseada no nível/)).toBeTruthy();
   expect(within(profile).getByText(/coleta Transfermarkt de 04\/11\/2026/)).toBeTruthy();
   expect(within(profile).getByText("44%")).toBeTruthy();

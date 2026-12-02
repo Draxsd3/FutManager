@@ -149,15 +149,15 @@ it("explica o saldo insuficiente antes de aceitar uma contraproposta", async () 
   fireEvent.click(screen.getByRole("button", {name: /Negociações/}));
   fireEvent.click(screen.getByRole("button", {name:"Ver proposta"}));
   const quote = screen.getByLabelText("Resumo financeiro da proposta");
-  expect(quote.textContent).toContain("R$ 5.963.025");
-  expect(quote.textContent).toContain("R$ 12.775.000");
+  expect(quote.textContent).toContain("R$ 5,96 milhões");
+  expect(quote.textContent).toContain("R$ 12,8 milhões");
   expect(quote.textContent).toContain("Caixa suficiente para pagar a taxa à vista");
   expect(quote.textContent).not.toContain("12 meses");
   fireEvent.click(screen.getByRole("button", {name:"Fazer contraproposta"}));
   const quotes = screen.getAllByLabelText("Resumo financeiro da proposta");
   expect(quotes).toHaveLength(2);
   fireEvent.change(screen.getByLabelText(`Nova proposta para ${p.name}`), {target:{value:"2"}});
-  expect(quotes[1].textContent).toContain("R$ 2.000.000");
+  expect(quotes[1].textContent).toContain("R$ 2 milhões");
 });
 
 it("abre ficha com camisa, partidas e transferências registradas, sem inventar histórico real", async () => {
