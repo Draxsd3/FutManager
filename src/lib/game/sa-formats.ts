@@ -1,6 +1,7 @@
 import type { EditorDatabase } from "./editor-data";
 import type { SeasonFixture, SeasonCompetitionType } from "./season";
 import { southAmerica2026Competitions } from "../importer/transfermarkt-regions";
+import { getReal2026Groups, resolveRealGroups } from "./real-2026-groups";
 
 /**
  * Data-driven format definitions for South American domestic competitions.
@@ -342,16 +343,33 @@ export function buildSaTournament(database: EditorDatabase, season: number, comp
     groups.push({ name: "Tabela", clubIds: clubs.map((c) => c.id) });
     fixtures = buildRoundRobinFixtures({ ...base, clubs, type: "league", doubleRoundRobin: !!format.doubleRoundRobin, stage: "groups" });
   } else if (format.kind === "groups-knockout") {
-    const groupCount = Math.max(1, Math.min(format.groups ?? 2, clubs.length));
-    const split = splitGroups(clubs, groupCount);
-    split.forEach((groupClubs, index) => {
-      const name = `Grupo ${String.fromCharCode(65 + index)}`;
-      groups.push({ name, clubIds: groupClubs.map((c) => c.id) });
-      fixtures.push(...buildRoundRobinFixtures({ ...base, clubs: groupClubs, type: "league", doubleRoundRobin: !!format.doubleRoundRobin, stage: "groups", groupName: name }));
-    });
+    const real = season === 2026 ? getReal2026Groups(competitionId) ?? getReal2026Groups(`league:${sourceCompetitionId}`) : null;
+    const resolvedReal = real ? resolveRealGroups(database, real) : null;
+    const useReal = resolvedReal && resolvedReal.length > 0 && resolvedReal.every((g) => g.clubIds.length > 0);
+    if (useReal) {
+      for (const g of resolvedReal!) {
+        const groupClubs = g.clubIds
+          .map((id) => {
+            const c = clubs.find((x) => x.id === id) ?? database.clubs.find((x) => x.id === id);
+            return c ? { id: c.id, name: c.name } : null;
+          })
+          .filter((c): c is { id: string; name: string } => !!c);
+        groups.push({ name: g.name, clubIds: groupClubs.map((c) => c.id) });
+        fixtures.push(...buildRoundRobinFixtures({ ...base, clubs: groupClubs, type: "league", doubleRoundRobin: !!format.doubleRoundRobin, stage: "groups", groupName: g.name }));
+      }
+    } else {
+      const groupCount = Math.max(1, Math.min(format.groups ?? 2, clubs.length));
+      const split = splitGroups(clubs, groupCount);
+      split.forEach((groupClubs, index) => {
+        const name = `Grupo ${String.fromCharCode(65 + index)}`;
+        groups.push({ name, clubIds: groupClubs.map((c) => c.id) });
+        fixtures.push(...buildRoundRobinFixtures({ ...base, clubs: groupClubs, type: "league", doubleRoundRobin: !!format.doubleRoundRobin, stage: "groups", groupName: name }));
+      });
+    }
     const lastGroupRound = Math.max(0, ...fixtures.map((f) => f.competitionRound));
     const qualifyPerGroup = format.qualifyPerGroup ?? 2;
-    const totalQualifiers = Math.min(clubs.length, qualifyPerGroup * groupCount);
+    const groupCountUsed = groups.length;
+    const totalQualifiers = Math.min(clubs.length, qualifyPerGroup * groupCountUsed);
     const firstRoundPairs = Math.max(1, pairCount(totalQualifiers));
     const defaultLegs = Array.from({ length: Math.max(1, Math.ceil(Math.log2(Math.max(2, firstRoundPairs * 2)))) }, () => 1);
     fixtures.push(...buildKnockoutFixtures({

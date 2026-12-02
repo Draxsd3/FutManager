@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { createDefaultDatabase, type EditorDatabase, type CareerSave } from "./editor-data";
 import type { CareerSeason } from "./season";
 import { buildContinentalSeasonFixtures, buildContinentalTournament, continentalClubIdsForSeason, deriveContinentalQualification, isContinentalCompetition, LIBERTADORES_ID, RECOPA_ID, SUDAMERICANA_ID } from "./continental";
+import { LIBERTADORES_2026_GROUPS } from "./real-2026-groups";
 import { advanceTournaments } from "./tournament-progression";
 import { completeCareerFixture, createCareerSeason, nextCareerFixture } from "./season";
 
@@ -165,5 +166,26 @@ describe("continental competitions", () => {
     const played = done.fixtures.filter((f) => f.status === "played");
     expect(played.length).toBeGreaterThan(0);
     expect(done.fixtures.some((f) => f.status === "scheduled" && (f.homeClubId.startsWith("pending:") || f.awayClubId.startsWith("pending:")))).toBe(false);
+  });
+
+  it("uses real 2026 Libertadores groups in base season when clubs resolve", () => {
+    const db = mixedDb();
+    const template = db.clubs[0];
+    const realClubs = LIBERTADORES_2026_GROUPS.flatMap((g, gi) => g.clubs.map((name, ci) => ({
+      ...template,
+      id: `real-lib-${gi}-${ci}`,
+      name,
+      shortName: name.slice(0, 3).toUpperCase(),
+      country: "América do Sul",
+      division: "Sem divisão nacional" as const,
+      level: 80,
+    })));
+    db.clubs.push(...realClubs);
+    const built = buildContinentalTournament({ database: db, season: 2026, competitionId: LIBERTADORES_ID, clubIds: realClubs.map((c) => c.id), managerClubId: realClubs[0].id })!;
+    expect(built.registration.groups.map((g) => g.name)).toEqual(LIBERTADORES_2026_GROUPS.map((g) => g.name));
+    for (let i = 0; i < LIBERTADORES_2026_GROUPS.length; i++) {
+      const names = built.registration.groups[i].clubIds.map((id) => db.clubs.find((c) => c.id === id)?.name);
+      expect(names).toEqual(LIBERTADORES_2026_GROUPS[i].clubs);
+    }
   });
 });

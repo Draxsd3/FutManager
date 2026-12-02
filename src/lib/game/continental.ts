@@ -1,6 +1,7 @@
 import type { EditorDatabase, CareerSave } from "./editor-data";
 import type { CareerSeason, SeasonFixture, SeasonCompetitionType } from "./season";
 import type { SaCompetitionFormat, SaTournamentRegistration } from "./sa-formats";
+import { getReal2026Groups, resolveRealGroups } from "./real-2026-groups";
 
 export const LIBERTADORES_ID = "international:CONMEBOL Libertadores";
 export const SUDAMERICANA_ID = "international:CONMEBOL Sul-Americana";
@@ -309,6 +310,63 @@ function buildGroupStageFixtures(input: {
   return { groups, fixtures };
 }
 
+function buildGroupStageFixturesFromGroups(input: {
+  groups: { name: string; clubIds: string[] }[];
+  clubsById: Map<string, ClubRef>;
+  season: number;
+  competitionId: string;
+  competitionName: string;
+  type: SeasonCompetitionType;
+  doubleRoundRobin: boolean;
+}): { groups: { name: string; clubIds: string[] }[]; fixtures: SeasonFixture[] } {
+  const fixtures: SeasonFixture[] = [];
+  for (const group of input.groups) {
+    const groupClubs = group.clubIds.map((id) => input.clubsById.get(id)).filter((c): c is ClubRef => !!c);
+    const teams: (ClubRef | null)[] = groupClubs.length % 2 === 1 ? [...groupClubs, null] : [...groupClubs];
+    const rounds = teams.length - 1;
+    const half: SeasonFixture[][] = [];
+    const rotating = [...teams];
+    for (let r = 0; r < rounds; r++) {
+      const roundFixtures: SeasonFixture[] = [];
+      for (let i = 0; i < rotating.length / 2; i++) {
+        const a = rotating[i];
+        const b = rotating[rotating.length - 1 - i];
+        if (!a || !b) continue;
+        const swap = (r + i) % 2 === 1;
+        const home = swap ? b : a;
+        const away = swap ? a : b;
+        const round = r + 1;
+        roundFixtures.push(makeFixture({
+          competitionId: input.competitionId, competitionName: input.competitionName, type: input.type,
+          season: input.season, competitionRound: round, calendarRound: 0,
+          stage: "groups", groupName: group.name, roundLabel: `${round}ª rodada`,
+          homeClubId: home.id, home: home.name, awayClubId: away.id, away: away.name,
+        }));
+      }
+      half.push(roundFixtures);
+      const fixed = rotating[0];
+      const tail = rotating.slice(1);
+      tail.unshift(tail.pop()!);
+      rotating.splice(0, rotating.length, fixed, ...tail);
+    }
+    fixtures.push(...half.flat());
+    if (input.doubleRoundRobin) {
+      half.forEach((roundFixtures, idx) => {
+        const round = rounds + idx + 1;
+        for (const f of roundFixtures) {
+          fixtures.push(makeFixture({
+            competitionId: f.competitionId, competitionName: f.competitionName, type: f.type, season: f.season,
+            competitionRound: round, calendarRound: 0, stage: "groups", groupName: group.name,
+            roundLabel: `${round}ª rodada`,
+            homeClubId: f.awayClubId, home: f.away, awayClubId: f.homeClubId, away: f.home,
+          }));
+        }
+      });
+    }
+  }
+  return { groups: input.groups, fixtures };
+}
+
 function buildKnockoutPlaceholders(input: {
   season: number;
   competitionId: string;
@@ -353,7 +411,11 @@ export function buildContinentalTournament(input: {
   const refs = clubRefs(database);
   const byId = new Map(refs.map((c) => [c.id, c]));
   const clubs = clubIds.map((id) => byId.get(id)).filter((c): c is ClubRef => !!c);
-  if (clubs.length < 2) return null;
+  const realGroupsForComp = season === 2026 ? getReal2026Groups(competitionId) : null;
+  const resolvedRealForComp = realGroupsForComp ? resolveRealGroups(database, realGroupsForComp) : null;
+  const hasRealGroups = !!(resolvedRealForComp && resolvedRealForComp.length === 8 && resolvedRealForComp.every((g) => g.clubIds.length === 4));
+  const hasPartialRealGroups = !!(resolvedRealForComp && resolvedRealForComp.length === 8 && resolvedRealForComp.some((g) => g.clubIds.length > 0));
+  if (clubs.length < 2 && !hasRealGroups && !hasPartialRealGroups) return null;
 
   const competitionName = continentalCompetitionName(competitionId);
   const type: SeasonCompetitionType = "continental";
@@ -393,9 +455,31 @@ export function buildContinentalTournament(input: {
     notes: "Simplificação 2026: sem fases preliminares, sem transferências entre Libertadores/Sudamericana, sem gol qualificado fora, final em jogo único.",
   };
 
-  const { groups, fixtures: groupFixtures } = buildGroupStageFixtures({
-    clubs: clubs.slice(0, 32), season, competitionId, competitionName, type, groupCount: 8, doubleRoundRobin: true,
-  });
+  const allRefs = clubRefs(database);
+  const allById = new Map(allRefs.map((c) => [c.id, c]));
+  const buildRealFilledGroups = () => {
+    if (!resolvedRealForComp) return null;
+    const used = new Set<string>();
+    const filled = resolvedRealForComp.map((g) => ({ name: g.name, clubIds: g.clubIds.filter((id) => { if (used.has(id)) return false; used.add(id); return true; }) }));
+    const pool = [...clubs, ...allRefs.filter((c) => c.country === "Brasil" || (SA_COUNTRIES as readonly string[]).includes(c.country))]
+      .filter((c, i, arr) => arr.findIndex((x) => x.id === c.id) === i && !used.has(c.id))
+      .sort((a, b) => b.level - a.level || a.name.localeCompare(b.name, "pt-BR"));
+    for (const g of filled) {
+      while (g.clubIds.length < 4 && pool.length) g.clubIds.push(pool.shift()!.id);
+    }
+    return filled.every((g) => g.clubIds.length === 4) ? filled : null;
+  };
+  const realFilled = hasRealGroups ? resolvedRealForComp!.map((g) => ({ name: g.name, clubIds: g.clubIds })) : buildRealFilledGroups();
+  const useRealFilled = !!(realFilled && realFilled.length === 8 && realFilled.every((g) => g.clubIds.length === 4));
+  const { groups, fixtures: groupFixtures } = useRealFilled
+    ? buildGroupStageFixturesFromGroups({
+      groups: realFilled!,
+      clubsById: allById,
+      season, competitionId, competitionName, type, doubleRoundRobin: true,
+    })
+    : buildGroupStageFixtures({
+      clubs: clubs.slice(0, 32), season, competitionId, competitionName, type, groupCount: 8, doubleRoundRobin: true,
+    });
   const lastGroupRound = Math.max(0, ...groupFixtures.map((f) => f.competitionRound));
   const knockoutFixtures = buildKnockoutPlaceholders({
     season, competitionId, competitionName, type, roundOffset: lastGroupRound + 1, legs: [2, 2, 2, 1], firstRoundPairs: 8,
@@ -421,7 +505,10 @@ export function buildContinentalSeasonFixtures(input: {
   const fixtures: SeasonFixture[] = [];
 
   const add = (competitionId: string, clubIds: string[]) => {
-    if (!clubIds.includes(managerClubId)) return; // only include if manager participates; world simulation can extend later
+    const real = season === 2026 ? getReal2026Groups(competitionId) : null;
+    const resolvedReal = real ? resolveRealGroups(database, real) : null;
+    const inReal = !!resolvedReal?.some((g) => g.clubIds.includes(managerClubId));
+    if (!clubIds.includes(managerClubId) && !inReal) return; // only include if manager participates
     const built = buildContinentalTournament({ database, season, competitionId, clubIds, managerClubId });
     if (!built) return;
     tournaments.push(built.registration);
@@ -455,8 +542,10 @@ export function buildWorldContinentalSeasonFixtures(input: {
     fixtures.push(...built.fixtures);
   };
 
-  if (qualification.libertadores.length >= 8) add(LIBERTADORES_ID, qualification.libertadores);
-  if (qualification.sudamericana.length >= 8) add(SUDAMERICANA_ID, qualification.sudamericana);
+  const hasLibReal = season === 2026 && !!getReal2026Groups(LIBERTADORES_ID);
+  const hasSudReal = season === 2026 && !!getReal2026Groups(SUDAMERICANA_ID);
+  if (qualification.libertadores.length >= 8 || hasLibReal) add(LIBERTADORES_ID, qualification.libertadores);
+  if (qualification.sudamericana.length >= 8 || hasSudReal) add(SUDAMERICANA_ID, qualification.sudamericana);
   if (qualification.recopa) add(RECOPA_ID, [qualification.recopa.libertadoresWinnerId, qualification.recopa.sudamericanaWinnerId]);
 
   return { tournaments, fixtures };
