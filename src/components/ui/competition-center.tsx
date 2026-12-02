@@ -151,17 +151,19 @@ export function CompetitionCenter({
   const careerData = selected ? careerCompetitionData?.[selected.id] : undefined;
   const syntheticGroups = useMemo(() => {
     if (!selected) return [] as { name: string; table: TableRow[] }[];
+    const seasonYear = careerData?.seasonYear ?? 2026;
+    const emptyRow = (name: string): TableRow => ({ club: name, played: 0, wins: 0, draws: 0, losses: 0, goalsFor: 0, goalsAgainst: 0, points: 0 });
+    const groupsFrom = (gs: { name: string; clubIds: string[] }[]) =>
+      gs.map((g) => ({ name: g.name, table: g.clubIds.map((id) => emptyRow(database.clubs.find((c) => c.id === id)?.name ?? id)) }));
     try {
-      const seasonYear = careerData?.seasonYear ?? 2026;
-      const emptyRow = (name: string): TableRow => ({ club: name, played: 0, wins: 0, draws: 0, losses: 0, goalsFor: 0, goalsAgainst: 0, points: 0 });
-      const groupsFrom = (gs: { name: string; clubIds: string[] }[]) =>
-        gs.map((g) => ({ name: g.name, table: g.clubIds.map((id) => emptyRow(database.clubs.find((c) => c.id === id)?.name ?? id)) }));
       if (isContinentalCompetition(selected.id)) {
         const q = deriveContinentalQualification(database, seasonYear);
         const ids = selected.id.includes("Libertadores") ? q.libertadores : selected.id.includes("Sul-Americana") ? q.sudamericana : q.recopa ? [q.recopa.libertadoresWinnerId, q.recopa.sudamericanaWinnerId] : [];
         const built = buildContinentalTournament({ database, season: seasonYear, competitionId: selected.id, clubIds: ids });
         if (built?.registration.groups?.length) return groupsFrom(built.registration.groups);
       }
+    } catch { /* ignore continental */ }
+    try {
       const sa = southAmerica2026Competitions.find((c) => c.id === selected.id || selected.id.endsWith(":" + c.id));
       if (sa) {
         const built = buildSaTournament(database, seasonYear, sa.id, sa.name, sa.id, database.clubs.find((c) => c.sourceCompetitionId === sa.id)?.id ?? database.clubs[0]?.id ?? "");
@@ -171,6 +173,8 @@ export function CompetitionCenter({
           return groupsFrom(g);
         }
       }
+    } catch { /* ignore SA */ }
+    try {
       const isD = selected.id === "league:Brasil:Série D";
       const stateName = selected.id.startsWith("state:") ? selected.id.slice("state:".length) : undefined;
       if (isD || stateName) {
@@ -181,7 +185,7 @@ export function CompetitionCenter({
           return groupsFrom(g);
         }
       }
-    } catch { /* ignore */ }
+    } catch { /* ignore BR */ }
     return [] as { name: string; table: TableRow[] }[];
     // eslint-disable-next-line react-hooks/exhaustive-deps -- selected.id/name are stable keys; selected object identity changes each render
   }, [selected?.id, selected?.name, careerData?.groups, careerData?.seasonYear, database]);
@@ -189,10 +193,19 @@ export function CompetitionCenter({
     const real = careerData?.groups ?? [];
     const syn = syntheticGroups;
     if (!syn.length) return real;
-    if (real.length >= syn.length) return real;
-    // Prefer synthetic structure but merge any real standings by club name.
     const realRows = new Map(real.flatMap((g) => g.table.map((r) => [r.club.toLocaleLowerCase("pt-BR"), r])));
-    return syn.map((g) => ({ ...g, table: g.table.map((r) => realRows.get(r.club.toLocaleLowerCase("pt-BR")) ?? r) }));
+    const mergeTable = (table: TableRow[]) => table.map((r) => realRows.get(r.club.toLocaleLowerCase("pt-BR")) ?? r);
+    if (real.length >= syn.length) {
+      // Keep real structure but fill any empty group tables from synthetic (e.g. groups with no fixtures yet).
+      const synByName = new Map(syn.map((g) => [g.name.toLocaleLowerCase("pt-BR"), g]));
+      return real.map((g) => {
+        if (g.table.length > 0) return g;
+        const sg = synByName.get(g.name.toLocaleLowerCase("pt-BR"));
+        return sg ? { ...g, table: mergeTable(sg.table) } : g;
+      });
+    }
+    // Prefer synthetic structure but merge any real standings by club name.
+    return syn.map((g) => ({ ...g, table: mergeTable(g.table) }));
   })();
   const isActive = !!careerData || selected?.id === activeId;
   const effectiveTable = careerData?.table ?? table;

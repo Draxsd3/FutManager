@@ -759,7 +759,15 @@ export function GameBoard({ userId, email, onSignOut, initialPage = "menu" }: { 
           const registration = competitionSeason?.tournaments?.find(t => t.competitionId === competitionId);
           if (!registration) return undefined;
           const format = registration.format as Record<string, unknown>;
-          const groups = format.pairing === "paulista" ? [] : registration.groups.map(g => ({ name: g.name, table: getCompetitionStandings(competitionFixtures, competitionId, g.clubIds) }));
+          const groups = format.pairing === "paulista" ? [] : registration.groups.map(g => {
+            const table = getCompetitionStandings(competitionFixtures, competitionId, g.clubIds);
+            for (const id of g.clubIds) {
+              if (table.some((r) => r.clubId === id)) continue;
+              const club = clubsById.get(id);
+              if (club) table.push({ club: club.name, clubId: id, played: 0, wins: 0, draws: 0, losses: 0, goalsFor: 0, goalsAgainst: 0, points: 0 });
+            }
+            return { name: g.name, table };
+          });
           if (format.qualify === "cearense" && competitionFixtures.some(f => f.stage === "second-groups" && f.status !== "locked")) {
             groups.push(...registration.groups.map((g,i) => ({ name: `2ª fase · Grupo ${i === 0 ? "C" : "D"}`, table: getCompetitionStandings(competitionFixtures, competitionId, getCompetitionStandings(competitionFixtures, competitionId, g.clubIds).slice(0,3).map(r => r.clubId), "second-groups") })));
           }
