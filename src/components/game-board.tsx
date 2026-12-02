@@ -53,6 +53,7 @@ import { NewCareerScreen } from "@/components/screens/new-career-screen";
 import { HubScreen } from "@/components/screens/hub-screen";
 import { LineupScreen } from "@/components/screens/lineup-screen";
 import { MatchOverviewScreen } from "@/components/screens/match-overview-screen";
+import { PenaltyKickModal } from "@/components/screens/penalty-kick-modal";
 import {
   MatchDetailScreen,
   type MatchEvent,
@@ -91,6 +92,7 @@ import type { CareerProgress, MatchPreparation } from "@/lib/game/progress";
 import { type TrainingSessionInput, type TrainingSessionRecord } from "@/lib/game/training";
 import { calculateMatchStatistics, calculatePlayerRatings, createMatchWeather, createMinuteRandom, matchEnergyAfter, resolveMatchPlayerRole, seededRandom, simulateAction } from "@/lib/game/live-match";
 import { completeCareerFixture, createCareerSeason, upgradeUnplayedSeason, getCompetitionPlayerStats, getCompetitionStandings, nextCareerFixture, playerContributionsFromMatch, type CareerSeason } from "@/lib/game/season";
+import { startNextCareerSeason } from "@/lib/game/season-transition";
 import { reconcileCareerSaveWithDatabase } from "@/lib/game/save-reconciliation";
 import { backgroundClubStrengths, roundFixtures } from "@/lib/game/round-fixtures";
 import { loadMatchRules, type MatchRules } from "@/lib/game/match-rules";
@@ -316,12 +318,27 @@ export function GameBoard({ userId, email, onSignOut, initialPage = "menu" }: { 
   const [historyView, setHistoryView] = useState<HistoryView>("players");
   const [matchSpeed, setMatchSpeed] = useState<1 | 2 | 4>(1);
   const [halftimeWaiting, setHalftimeWaiting] = useState(false);
+  const [pendingPenalty, setPendingPenalty] = useState<{ minute: number; restart: import("@/lib/game/simulation/restarts").Restart; side: "home" | "away" } | null>(null);
   const [matchPreparation, setMatchPreparation] = useState<MatchPreparation | null>(null);
   const [matchRulesLoading, setMatchRulesLoading] = useState(false);
   const [matchRulesError, setMatchRulesError] = useState<string | null>(null);
   const matchRulesLoadInProgress = useRef(false);
   const [substitutionOut, setSubstitutionOut] = useState<number | null>(null);
   const [standingsOpen, setStandingsOpen] = useState(false);
+  const eventsRef = useRef(events);
+  const minuteRef = useRef(minute);
+  const homeScoreRef = useRef(homeScore);
+  const awayScoreRef = useRef(awayScore);
+  const participationRef = useRef(participation);
+  const matchPreparationRef = useRef(matchPreparation);
+  const pendingPenaltyRef = useRef(pendingPenalty);
+  eventsRef.current = events;
+  minuteRef.current = minute;
+  homeScoreRef.current = homeScore;
+  awayScoreRef.current = awayScore;
+  participationRef.current = participation;
+  matchPreparationRef.current = matchPreparation;
+  pendingPenaltyRef.current = pendingPenalty;
 
   const progress: CareerProgress = {
     // Preserve additive archive/migration metadata not owned by a React control.
@@ -469,68 +486,41 @@ export function GameBoard({ userId, email, onSignOut, initialPage = "menu" }: { 
     strengths: backgroundStrengths, page, minute, userIsHome, homeScore, awayScore }),
   [competitionSeason, activeFixture, careerDatabase, backgroundStrengths, page, minute, userIsHome, homeScore, awayScore]);
 
-  useEffect(() => {
-    if (page !== "matchOverview" || !matchRunning || detailOpen || minute >= 90 || !matchPreparation) return;
-    const timer = window.setTimeout(() => {
-      const nextMinute = Math.min(matchPreparation.rules.durationMinutes, minute + 1);
-      const previousEvent = [...events].reverse().find((item) => item.scene);
-      const previous = previousEvent?.scene;
-      // Tactical positions remain an internal model input for passing and offside; no field is rendered.
-      const visual = visualFormation({ starters: startersData, formation, opponentFormation, manualPositions, scene: previous, minute: previousEvent?.minute ?? 0 });
-      const snapshot = { home: visual.filter((player) => player.key.startsWith("home-")).map((player) => player.target), away: visual.filter((player) => player.key.startsWith("away-")).map((player) => player.target) };
-      const event = simulateAction({
-        minute: nextMinute,
-        score: { home: homeScore, away: awayScore },
-        managedIsHome: userIsHome,
-        kickoffSide: seededRandom(`${matchPreparation.matchKey}|kickoff`)() < .5 ? "home" : "away",
-        minutesPlayedHome: Object.fromEntries(startersData.map((player) => [player.id, Math.max(0, nextMinute - (participation[player.id]?.entered ?? 0))])),
-        starters: startersData,
-        formation,
-        positions: manualPositions,
-        opponent,
-        opponentStarters,
-        opponentFormation,
-        previous,
-        snapshot,
-        rules: matchPreparation.rules,
-        weather: matchPreparation.weather,
-        tactics: { style, marking, focus },
-        opponentTactics: matchPreparation.cpu?.plan.tactics ?? { style: "Equilibrado", marking: "Normal", focus: "Pelo meio" },
-        ...(matchPreparation.contractVersion===2 ? {lawVersion:2,restart:restartAfter(events,nextMinute,seededRandom(`${matchPreparation.matchKey}|kickoff`)()<.5?"home":"away")}:{}),
-        minutesPlayedAway:matchPreparation.cpu ? Object.fromEntries(Object.entries(matchPreparation.cpu.stints).map(([id,p])=>[id,nextMinute-p.entered])):undefined,
-        motivationHome: matchPreparation.motivationHome,
-        motivationAway: matchPreparation.motivationAway,
-        sentOffHomeIds: events.filter((item) => item.card === "red" && item.scene?.team === "home" && item.actorId !== undefined).map((item) => item.actorId!),
-        sentOffAwayIds: events.filter((item) => item.card === "red" && item.scene?.team === "away" && item.actorId !== undefined).map((item) => item.actorId!),
-        yellowCardIds: events.filter((item) => item.card === "yellow" && item.actorId !== undefined).map((item) => item.actorId!),
-        ...(!!matchPreparation.contractVersion ? {yellowCardIdsBySide:{home:events.filter(e=>e.card==="yellow" && e.scene?.team==="home" && e.actorId!==undefined).map(e=>e.actorId!),away:events.filter(e=>e.card==="yellow" && e.scene?.team==="away" && e.actorId!==undefined).map(e=>e.actorId!)}} : {}),
-        random: createMinuteRandom(matchPreparation.matchKey, nextMinute),
-      });
-      const cpuAfter=matchPreparation.cpu ? reviewCpu(matchPreparation.cpu,cpuRoster,nextMinute,awayScore-homeScore+(event.scene?.action==="goal" ? event.scene.team==="away" ? 1:-1:0),[...events,event].filter(e=>e.card==="yellow" && e.scene?.team==="away").map(e=>String(e.actorId)),[...events,event].filter(e=>e.card==="red" && e.scene?.team==="away").map(e=>String(e.actorId)),opponentSquad.filter(p=>!playerEligible(p,lineupDate) || bannedForFixture(competitionSeason,activeFixture,p.sourceId)).map(p=>String(p.id))) : undefined;
-      const cpuEvents:MatchEvent[]=cpuAfter ? cpuAfter.changes.filter(c=>c.minute===nextMinute && !matchPreparation.cpu!.changes.some(old=>old.in===c.in)).map(c=>({minute:nextMinute,half:nextMinute<=45?1:2,team:"away",substitution:{outId:Number(c.out),inId:Number(c.in),interval:c.interval},text:`${opponentSquad.find(p=>p.id===Number(c.in))?.name} entrou no lugar de ${opponentSquad.find(p=>p.id===Number(c.out))?.name} (${c.reason}).`})) : [];
-      if(cpuAfter)setMatchPreparation(current=>current ? {...current,cpu:cpuAfter}:current);
-      setMinute(nextMinute);
-      setEvents((current) => [...current, event,...cpuEvents]);
-      if(event.card==="red" && event.scene?.team==="home" && event.actorId!==undefined) {
-        const id=event.actorId;setParticipation(current=>current[id] ? {...current,[id]:{...current[id],left:nextMinute}} : current);
-      }
-      if (event.scene?.action === "goal") {
-        if (event.scene.team === "home") setHomeScore((score) => score + 1);
-        else setAwayScore((score) => score + 1);
-      }
-      if (nextMinute === 45) {
-        setMatchRunning(false);
-        setHalftimeWaiting(true);
-        setDetailOpen(true);
-      }
-      if (nextMinute >= matchPreparation.rules.durationMinutes) {
-        setMatchRunning(false);
-        let gateNet = 0;
-        const awardMatch=()=>{
+  function applyMatchEvent(
+    nextMinute: number,
+    event: MatchEvent,
+    cpuEvents: MatchEvent[],
+    cpuAfter: ReturnType<typeof reviewCpu> | undefined,
+    prep: MatchPreparation,
+    currentEvents: MatchEvent[],
+    currentHome: number,
+    currentAway: number,
+    currentParticipation: MatchParticipation,
+  ) {
+    if (cpuAfter) setMatchPreparation((current) => current ? { ...current, cpu: cpuAfter } : current);
+    setMinute(nextMinute);
+    setEvents((current) => [...current, event, ...cpuEvents]);
+    if (event.card === "red" && event.scene?.team === "home" && event.actorId !== undefined) {
+      const id = event.actorId;
+      setParticipation((current) => current[id] ? { ...current, [id]: { ...current[id], left: nextMinute } } : current);
+    }
+    if (event.scene?.action === "goal") {
+      if (event.scene.team === "home") setHomeScore((score) => score + 1);
+      else setAwayScore((score) => score + 1);
+    }
+    if (nextMinute === 45) {
+      setMatchRunning(false);
+      setHalftimeWaiting(true);
+      setDetailOpen(true);
+    }
+    if (nextMinute >= prep.rules.durationMinutes) {
+      setMatchRunning(false);
+      let gateNet = 0;
+      const awardMatch = () => {
         if (userIsHome && activeFixture && managedClubRecord) {
           const id = managedClubRecord.id;
           const currentStadium = stadiumsRef.current[id] ?? newStadium();
-          const date = savesRef.current.find(save => save.id === activeSaveId)?.inGameDate ?? "2026-01-11";
+          const date = savesRef.current.find((save) => save.id === activeSaveId)?.inGameDate ?? "2026-01-11";
           const result = recordGate(currentStadium, managedClubRecord.stadiumCapacity, date, activeFixture.id, opponent);
           if (result.receipt) {
             gateNet = result.receipt.net / 1000;
@@ -540,98 +530,175 @@ export function GameBoard({ userId, email, onSignOut, initialPage = "menu" }: { 
           }
         }
         setBudget((value) => value + 151 + gateNet);
-        };
-        const finalEvents = [...events, event,...cpuEvents];
-        const goals: Record<number, number> = {};
-        const assists: Record<number, number> = {};
-        const yellowCards: Record<number, number> = {};
-        const redCards: Record<number, number> = {};
-        for (const item of finalEvents) {
-          if (item.scene?.team !== "home") continue;
-          if (item.scene.action === "goal" && item.scorerId !== undefined) goals[item.scorerId] = (goals[item.scorerId] ?? 0) + 1;
-          if (item.scene.action === "goal" && item.assistId !== undefined) assists[item.assistId] = (assists[item.assistId] ?? 0) + 1;
-          if (item.actorId !== undefined && item.card === "yellow") yellowCards[item.actorId] = (yellowCards[item.actorId] ?? 0) + 1;
-          if (item.actorId !== undefined && item.card === "red") redCards[item.actorId] = (redCards[item.actorId] ?? 0) + 1;
-        }
-        const home = homeScore + (event.scene?.action === "goal" && event.scene.team === "home" ? 1 : 0);
-        const away = awayScore + (event.scene?.action === "goal" && event.scene.team === "away" ? 1 : 0);
-        const played: MatchParticipation = Object.keys(participation).length
-          ? participation
-          : Object.fromEntries(starters.map((id, slotIndex) => {
-              const starterPlayer = squad.find((item) => item.id === id);
-              return [id, { entered: 0, role: starterPlayer ? resolveMatchPlayerRole(starterPlayer, slotIndex, formation, manualPositions).role : undefined }];
-            }));
-        const finalParticipation: MatchParticipation = { ...played };
-        for (const item of finalEvents.filter((entry) => entry.card === "red" && entry.scene?.team === "home" && entry.actorId !== undefined)) {
-          const playerId = item.actorId!;
-          const stint = finalParticipation[playerId] ?? { entered: 0 };
-          finalParticipation[playerId] = { ...stint, left: Math.min(stint.left ?? nextMinute, item.minute) };
-        }
-        setParticipation(finalParticipation);
-        const playedMinutes = Object.fromEntries(Object.entries(finalParticipation).map(([id, stint]) => [id, Math.max(0, (stint.left ?? 90) - stint.entered)]));
-        const finalRolesById = Object.fromEntries(Object.entries(finalParticipation).map(([id, stint]) => [Number(id), stint.role]));
-        setCareerSquad(matchEnergyAfter(squad, playedMinutes, nextMinute, matchPreparation.weather, marking, matchPreparation.rules, {
-          formation,
-          positions: manualPositions,
-          starterIds: starters,
-          rolesByPlayerId: finalRolesById,
-          style,
-          focus,
-        }));
-        const reportPlayers = squad.filter((player) => finalParticipation[player.id]);
-        const ratings = calculatePlayerRatings(reportPlayers, finalEvents, "home");
-        const ratingById = Object.fromEntries(ratings.map((item) => [item.playerId, item.rating]));
-        const performance = Object.fromEntries(reportPlayers.map((player) => [player.id, {
-          goals: goals[player.id] ?? 0,
-          assists: assists[player.id] ?? 0,
-          rating: ratingById[player.id] ?? null,
-          yellowCards: yellowCards[player.id] ?? 0,
-          redCards: redCards[player.id] ?? 0,
-          shots: ratings.find((item) => item.playerId === player.id)?.shots ?? 0,
-          tackles: ratings.find((item) => item.playerId === player.id)?.tackles ?? 0,
-          passes: ratings.find((item) => item.playerId === player.id)?.passes ?? 0,
-          saves: ratings.find((item) => item.playerId === player.id)?.saves ?? 0,
-          errors: ratings.find((item) => item.playerId === player.id)?.errors ?? 0,
-        }]));
-        const actualHome = userIsHome ? home : away;
-        const actualAway = userIsHome ? away : home;
-        const contributions = careerDatabase && managedClubRecord ? playerContributionsFromMatch({ database: careerDatabase, clubId: managedClubRecord.id, squad, events: finalEvents, participation: finalParticipation, ratings: ratingById }) : [];
-        if (competitionSeason && activeFixture) {
-          const winnerClubId = activeFixture.type === "cup" && actualHome === actualAway
-            ? (seededRandom(`${activeFixture.id}|penalties`)() < 0.5 ? activeFixture.homeClubId : activeFixture.awayClubId)
-            : undefined;
-          let report:import("@/lib/game/simulation/matches").MatchReport|undefined;
-          if(!!matchPreparation.contractVersion) {
-            const opponentClubId=userIsHome ? activeFixture.awayClubId : activeFixture.homeClubId;
-            const opponentParticipation=cpuAfter ? Object.fromEntries(Object.entries(cpuAfter.stints).map(([id,stint])=>[Number(id),stint])) : Object.fromEntries(opponentStarters.map(p=>[p.id,{entered:0,left:Math.min(90,...finalEvents.filter(e=>e.card==="red" && e.scene?.team==="away" && e.actorId===p.id).map(e=>e.minute))}]));
-            const opponentRatings=Object.fromEntries(calculatePlayerRatings(opponentSquad.filter(p=>opponentParticipation[p.id]),finalEvents,"away").map(r=>[r.playerId,r.rating]));
-            contributions.push(...playerContributionsFromMatch({database:careerDatabase!,clubId:opponentClubId,squad:opponentSquad,events:finalEvents,side:"away",participation:opponentParticipation,ratings:opponentRatings}));
-            report=liveReport({...activeFixture,status:"played",homeScore:actualHome,awayScore:actualAway,playerContributions:contributions},finalEvents,{home:squad,away:opponentSquad},userIsHome,matchPreparation.matchKey,matchPreparation.contractVersion===2);
-            if(matchPreparation.cpu)report.plans=[matchPreparation.cpu.plan];
-          }
-          const completedSeason = completeCareerFixture(competitionSeason, activeFixture.id, { home: actualHome, away: actualAway, winnerClubId, playerContributions: contributions,report }, careerDatabase!);
-          awardMatch();
-          setCompetitionSeason(completedSeason);
-          setManagerMarket(current => updateCareerMarket(current ?? initializeCareerMarket(careerDatabase!, competitionSeason, coach, budget), completedSeason, { clubId: managedClubRecord!.id, budget: budget + 151 + gateNet, payroll: squad.reduce((total, player) => total + (playerCareers[player.id]?.salary ?? player.salary), 0) }, savesRef.current.find(save => save.id === activeSaveId)?.inGameDate ?? "2026-01-11"));
-          setChampionHistory(history => archiveChampionships(history, completedSeason, careerDatabase!, coach));
-          setConfidenceHistory((current) => mergeConfidenceHistory(current, completedSeason));
-        }
-        setPlayerCareers((current) => recordPlayerMatch(current, squad, club, finalParticipation, {
-          key: activeFixture?.id ?? matchPreparation.matchKey,
-          round,
-          opponent,
-          homeScore: home,
-          awayScore: away,
-          season: activeFixture?.season ?? 2026,
-          competitionId: activeFixture?.competitionId,
-          competition: activeFixture?.competitionName,
-          competitionRound: activeFixture?.competitionRound,
-          isHome: userIsHome,
-        }, performance));
+      };
+      const finalEvents = [...currentEvents, event, ...cpuEvents];
+      const goals: Record<number, number> = {};
+      const assists: Record<number, number> = {};
+      const yellowCards: Record<number, number> = {};
+      const redCards: Record<number, number> = {};
+      for (const item of finalEvents) {
+        if (item.scene?.team !== "home") continue;
+        if (item.scene.action === "goal" && item.scorerId !== undefined) goals[item.scorerId] = (goals[item.scorerId] ?? 0) + 1;
+        if (item.scene.action === "goal" && item.assistId !== undefined) assists[item.assistId] = (assists[item.assistId] ?? 0) + 1;
+        if (item.actorId !== undefined && item.card === "yellow") yellowCards[item.actorId] = (yellowCards[item.actorId] ?? 0) + 1;
+        if (item.actorId !== undefined && item.card === "red") redCards[item.actorId] = (redCards[item.actorId] ?? 0) + 1;
       }
+      const home = currentHome + (event.scene?.action === "goal" && event.scene.team === "home" ? 1 : 0);
+      const away = currentAway + (event.scene?.action === "goal" && event.scene.team === "away" ? 1 : 0);
+      const played: MatchParticipation = Object.keys(currentParticipation).length
+        ? currentParticipation
+        : Object.fromEntries(starters.map((id, slotIndex) => {
+            const starterPlayer = squad.find((item) => item.id === id);
+            return [id, { entered: 0, role: starterPlayer ? resolveMatchPlayerRole(starterPlayer, slotIndex, formation, manualPositions).role : undefined }];
+          }));
+      const finalParticipation: MatchParticipation = { ...played };
+      for (const item of finalEvents.filter((entry) => entry.card === "red" && entry.scene?.team === "home" && entry.actorId !== undefined)) {
+        const playerId = item.actorId!;
+        const stint = finalParticipation[playerId] ?? { entered: 0 };
+        finalParticipation[playerId] = { ...stint, left: Math.min(stint.left ?? nextMinute, item.minute) };
+      }
+      setParticipation(finalParticipation);
+      const playedMinutes = Object.fromEntries(Object.entries(finalParticipation).map(([id, stint]) => [id, Math.max(0, (stint.left ?? 90) - stint.entered)]));
+      const finalRolesById = Object.fromEntries(Object.entries(finalParticipation).map(([id, stint]) => [Number(id), stint.role]));
+      setCareerSquad(matchEnergyAfter(squad, playedMinutes, nextMinute, prep.weather, marking, prep.rules, {
+        formation,
+        positions: manualPositions,
+        starterIds: starters,
+        rolesByPlayerId: finalRolesById,
+        style,
+        focus,
+      }));
+      const reportPlayers = squad.filter((player) => finalParticipation[player.id]);
+      const ratings = calculatePlayerRatings(reportPlayers, finalEvents, "home");
+      const ratingById = Object.fromEntries(ratings.map((item) => [item.playerId, item.rating]));
+      const performance = Object.fromEntries(reportPlayers.map((player) => [player.id, {
+        goals: goals[player.id] ?? 0,
+        assists: assists[player.id] ?? 0,
+        rating: ratingById[player.id] ?? null,
+        yellowCards: yellowCards[player.id] ?? 0,
+        redCards: redCards[player.id] ?? 0,
+        shots: ratings.find((item) => item.playerId === player.id)?.shots ?? 0,
+        tackles: ratings.find((item) => item.playerId === player.id)?.tackles ?? 0,
+        passes: ratings.find((item) => item.playerId === player.id)?.passes ?? 0,
+        saves: ratings.find((item) => item.playerId === player.id)?.saves ?? 0,
+        errors: ratings.find((item) => item.playerId === player.id)?.errors ?? 0,
+      }]));
+      const actualHome = userIsHome ? home : away;
+      const actualAway = userIsHome ? away : home;
+      const contributions = careerDatabase && managedClubRecord ? playerContributionsFromMatch({ database: careerDatabase, clubId: managedClubRecord.id, squad, events: finalEvents, participation: finalParticipation, ratings: ratingById }) : [];
+      if (competitionSeason && activeFixture) {
+        const winnerClubId = activeFixture.type === "cup" && actualHome === actualAway
+          ? (seededRandom(`${activeFixture.id}|penalties`)() < 0.5 ? activeFixture.homeClubId : activeFixture.awayClubId)
+          : undefined;
+        let report: import("@/lib/game/simulation/matches").MatchReport | undefined;
+        if (!!prep.contractVersion) {
+          const opponentClubId = userIsHome ? activeFixture.awayClubId : activeFixture.homeClubId;
+          const opponentParticipation = cpuAfter ? Object.fromEntries(Object.entries(cpuAfter.stints).map(([id, stint]) => [Number(id), stint])) : Object.fromEntries(opponentStarters.map((p) => [p.id, { entered: 0, left: Math.min(90, ...finalEvents.filter((e) => e.card === "red" && e.scene?.team === "away" && e.actorId === p.id).map((e) => e.minute)) }]));
+          const opponentRatings = Object.fromEntries(calculatePlayerRatings(opponentSquad.filter((p) => opponentParticipation[p.id]), finalEvents, "away").map((r) => [r.playerId, r.rating]));
+          contributions.push(...playerContributionsFromMatch({ database: careerDatabase!, clubId: opponentClubId, squad: opponentSquad, events: finalEvents, side: "away", participation: opponentParticipation, ratings: opponentRatings }));
+          report = liveReport({ ...activeFixture, status: "played", homeScore: actualHome, awayScore: actualAway, playerContributions: contributions }, finalEvents, { home: squad, away: opponentSquad }, userIsHome, prep.matchKey, prep.contractVersion === 2);
+          if (prep.cpu) report.plans = [prep.cpu.plan];
+        }
+        const completedSeason = completeCareerFixture(competitionSeason, activeFixture.id, { home: actualHome, away: actualAway, winnerClubId, playerContributions: contributions, report }, careerDatabase!);
+        awardMatch();
+        setCompetitionSeason(completedSeason);
+        setManagerMarket((current) => updateCareerMarket(current ?? initializeCareerMarket(careerDatabase!, competitionSeason, coach, budget), completedSeason, { clubId: managedClubRecord!.id, budget: budget + 151 + gateNet, payroll: squad.reduce((total, player) => total + (playerCareers[player.id]?.salary ?? player.salary), 0) }, savesRef.current.find((save) => save.id === activeSaveId)?.inGameDate ?? "2026-01-11"));
+        setChampionHistory((history) => archiveChampionships(history, completedSeason, careerDatabase!, coach));
+        setConfidenceHistory((current) => mergeConfidenceHistory(current, completedSeason));
+      }
+      setPlayerCareers((current) => recordPlayerMatch(current, squad, club, finalParticipation, {
+        key: activeFixture?.id ?? prep.matchKey,
+        round,
+        opponent,
+        homeScore: home,
+        awayScore: away,
+        season: activeFixture?.season ?? 2026,
+        competitionId: activeFixture?.competitionId,
+        competition: activeFixture?.competitionName,
+        competitionRound: activeFixture?.competitionRound,
+        isHome: userIsHome,
+      }, performance));
+    }
+  }
+
+  function buildMatchSimContext(prep: MatchPreparation, currentEvents: MatchEvent[], currentParticipation: MatchParticipation, currentMinute: number, currentHome: number, currentAway: number) {
+    const nextMinute = Math.min(prep.rules.durationMinutes, currentMinute + 1);
+    const previousEvent = [...currentEvents].reverse().find((item) => item.scene);
+    const previous = previousEvent?.scene;
+    const visual = visualFormation({ starters: startersData, formation, opponentFormation, manualPositions, scene: previous, minute: previousEvent?.minute ?? 0 });
+    const snapshot = { home: visual.filter((player) => player.key.startsWith("home-")).map((player) => player.target), away: visual.filter((player) => player.key.startsWith("away-")).map((player) => player.target) };
+    const kickoffSide = seededRandom(`${prep.matchKey}|kickoff`)() < .5 ? "home" as const : "away" as const;
+    const restart = prep.contractVersion === 2 ? restartAfter(currentEvents, nextMinute, kickoffSide) : undefined;
+    return { nextMinute, previous, snapshot, kickoffSide, restart };
+  }
+
+  function simulateMatchMinute(prep: MatchPreparation, currentEvents: MatchEvent[], currentParticipation: MatchParticipation, currentMinute: number, currentHome: number, currentAway: number, penaltyTakerIndex?: number) {
+    const { nextMinute, previous, snapshot, kickoffSide, restart } = buildMatchSimContext(prep, currentEvents, currentParticipation, currentMinute, currentHome, currentAway);
+    const event = simulateAction({
+      minute: nextMinute,
+      score: { home: currentHome, away: currentAway },
+      managedIsHome: userIsHome,
+      kickoffSide,
+      minutesPlayedHome: Object.fromEntries(startersData.map((player) => [player.id, Math.max(0, nextMinute - (currentParticipation[player.id]?.entered ?? 0))])),
+      starters: startersData,
+      formation,
+      positions: manualPositions,
+      opponent,
+      opponentStarters,
+      opponentFormation,
+      previous,
+      snapshot,
+      rules: prep.rules,
+      weather: prep.weather,
+      tactics: { style, marking, focus },
+      opponentTactics: prep.cpu?.plan.tactics ?? { style: "Equilibrado", marking: "Normal", focus: "Pelo meio" },
+      ...(prep.contractVersion === 2 ? { lawVersion: 2 as const, restart } : {}),
+      ...(penaltyTakerIndex !== undefined ? { penaltyTakerIndex } : {}),
+      minutesPlayedAway: prep.cpu ? Object.fromEntries(Object.entries(prep.cpu.stints).map(([id, p]) => [id, nextMinute - p.entered])) : undefined,
+      motivationHome: prep.motivationHome,
+      motivationAway: prep.motivationAway,
+      sentOffHomeIds: currentEvents.filter((item) => item.card === "red" && item.scene?.team === "home" && item.actorId !== undefined).map((item) => item.actorId!),
+      sentOffAwayIds: currentEvents.filter((item) => item.card === "red" && item.scene?.team === "away" && item.actorId !== undefined).map((item) => item.actorId!),
+      yellowCardIds: currentEvents.filter((item) => item.card === "yellow" && item.actorId !== undefined).map((item) => item.actorId!),
+      ...(!!prep.contractVersion ? { yellowCardIdsBySide: { home: currentEvents.filter((e) => e.card === "yellow" && e.scene?.team === "home" && e.actorId !== undefined).map((e) => e.actorId!), away: currentEvents.filter((e) => e.card === "yellow" && e.scene?.team === "away" && e.actorId !== undefined).map((e) => e.actorId!) } } : {}),
+      random: createMinuteRandom(prep.matchKey, nextMinute),
+    });
+    const cpuAfter = prep.cpu ? reviewCpu(prep.cpu, cpuRoster, nextMinute, currentAway - currentHome + (event.scene?.action === "goal" ? event.scene.team === "away" ? 1 : -1 : 0), [...currentEvents, event].filter((e) => e.card === "yellow" && e.scene?.team === "away").map((e) => String(e.actorId)), [...currentEvents, event].filter((e) => e.card === "red" && e.scene?.team === "away").map((e) => String(e.actorId)), opponentSquad.filter((p) => !playerEligible(p, lineupDate) || bannedForFixture(competitionSeason, activeFixture, p.sourceId)).map((p) => String(p.id))) : undefined;
+    const cpuEvents: MatchEvent[] = cpuAfter ? cpuAfter.changes.filter((c) => c.minute === nextMinute && !prep.cpu!.changes.some((old) => old.in === c.in)).map((c) => ({ minute: nextMinute, half: nextMinute <= 45 ? 1 : 2, team: "away" as const, substitution: { outId: Number(c.out), inId: Number(c.in), interval: c.interval }, text: `${opponentSquad.find((p) => p.id === Number(c.in))?.name} entrou no lugar de ${opponentSquad.find((p) => p.id === Number(c.out))?.name} (${c.reason}).` })) : [];
+    return { nextMinute, event, cpuEvents, cpuAfter };
+  }
+
+  function confirmPenaltyTaker(playerId: number) {
+    const prep = matchPreparationRef.current;
+    const pending = pendingPenaltyRef.current;
+    if (!prep || !pending) return;
+    const takerIndex = startersData.findIndex((p) => p.id === playerId);
+    if (takerIndex < 0) return;
+    setPendingPenalty(null);
+    const currentEvents = eventsRef.current;
+    const currentHome = homeScoreRef.current;
+    const currentAway = awayScoreRef.current;
+    const currentParticipation = participationRef.current;
+    const currentMinute = minuteRef.current;
+    const { nextMinute, event, cpuEvents, cpuAfter } = simulateMatchMinute(prep, currentEvents, currentParticipation, currentMinute, currentHome, currentAway, takerIndex);
+    applyMatchEvent(nextMinute, event, cpuEvents, cpuAfter, prep, currentEvents, currentHome, currentAway, currentParticipation);
+  }
+
+  useEffect(() => {
+    if (page !== "matchOverview" || !matchRunning || detailOpen || minute >= 90 || !matchPreparation || pendingPenalty) return;
+    const timer = window.setTimeout(() => {
+      const { nextMinute, restart } = buildMatchSimContext(matchPreparation, events, participation, minute, homeScore, awayScore);
+      const managedSentOffIds = new Set(events.filter((item) => item.card === "red" && item.scene?.team === "home" && item.actorId !== undefined).map((item) => item.actorId!));
+      if (restart?.kind === "penalty" && restart.side === "home" && startersData.some((p) => !managedSentOffIds.has(p.id))) {
+        setMatchRunning(false);
+        setPendingPenalty({ minute: nextMinute, restart, side: "home" });
+        return;
+      }
+      const { event, cpuEvents, cpuAfter } = simulateMatchMinute(matchPreparation, events, participation, minute, homeScore, awayScore);
+      applyMatchEvent(nextMinute, event, cpuEvents, cpuAfter, matchPreparation, events, homeScore, awayScore, participation);
     }, 700 / matchSpeed);
     return () => window.clearTimeout(timer);
-  }, [lineupDate,cpuRoster,opponentSquad,detailOpen, matchRunning, matchSpeed, minute, opponent, opponentFormation, opponentStarters, page, startersData, formation, manualPositions, style, marking, focus, matchPreparation, events, participation, starters, squad, club, round, homeScore, awayScore, userIsHome, activeFixture, competitionSeason, database, careerDatabase, managedClubRecord, matchKey, coach, budget, activeSaveId, playerCareers]);
+  }, [lineupDate, cpuRoster, opponentSquad, detailOpen, matchRunning, matchSpeed, minute, opponent, opponentFormation, opponentStarters, page, startersData, formation, manualPositions, style, marking, focus, matchPreparation, events, participation, starters, squad, club, round, homeScore, awayScore, userIsHome, activeFixture, competitionSeason, database, careerDatabase, managedClubRecord, matchKey, coach, budget, activeSaveId, playerCareers, pendingPenalty]);
 
   useEffect(() => {
     if (page !== "matchOverview" || minute !== 90 || detailOpen) return;
@@ -1103,8 +1170,13 @@ export function GameBoard({ userId, email, onSignOut, initialPage = "menu" }: { 
     setEngine(save.progress?.engine); setAdvanceError("");
     setLoanContracts(save.progress?.loanContracts ?? Object.fromEntries((save.progress?.careerSquad ?? []).filter(player => player.sourceId && player.loan).map(player => [player.sourceId!, player.loan!])));
     setLoansOpen(false);
+    setMinute(0);
     setHomeScore(0);
     setAwayScore(0);
+    setEvents([]);
+    setParticipation({});
+    setHalftimeWaiting(false);
+    setPendingPenalty(null);
     setMatchRunning(false);
     setMatchPreparation(null);
     setMatchRulesError(null);
@@ -1351,10 +1423,44 @@ export function GameBoard({ userId, email, onSignOut, initialPage = "menu" }: { 
     } finally { jobActionInProgress.current = false; }
   }
 
+  async function handleStartNextSeason() {
+    if (isUnemployed(managerMarket)) { setPage("hub"); return; }
+    const current = savesRef.current.find((save) => save.id === activeSaveId);
+    if (!current?.progress?.competitionSeason || !database) return;
+    const season = current.progress.competitionSeason;
+    if (nextCareerFixture(season)) { setSyncLabel("Ainda há partidas pendentes nesta temporada."); return; }
+    const incomplete = season.fixtures.some((f) => f.status === "scheduled" || f.status === "locked");
+    if (incomplete) { setSyncLabel("A temporada ainda possui partidas não concluídas."); return; }
+    try {
+      setSyncLabel("Encerrando temporada e preparando a próxima...");
+      const command = {
+        operationId: `season-transition:${current.id}:${season.season}:${Date.now()}`,
+        expectedRevision: current.progress.engine?.revision ?? 0,
+        fromDate: current.inGameDate,
+      };
+      const result = startNextCareerSeason(current, database, command);
+      await changeDatabase(result.database);
+      await publishLocalCheckpoint(result.save, userId, current.progress.engine?.revision ?? 0);
+      savesRef.current = [result.save, ...savesRef.current.filter((s) => s.id !== result.save.id)];
+      setCareerLoaded(false);
+      await persistSave(result.save);
+      const loaded = await loadCareer(result.save);
+      if (!loaded) { setSyncLabel("Não foi possível carregar a próxima temporada."); return; }
+      const pr = result.promotionRelegation;
+      const moved = pr.promoted.length + pr.relegated.length;
+      setSyncLabel(moved > 0 ? `Nova temporada iniciada. ${pr.promoted.length} acesso(s) e ${pr.relegated.length} rebaixamento(s) aplicados.` : "Nova temporada iniciada.");
+    } catch (error) {
+      setSyncLabel(error instanceof Error ? error.message : "Não foi possível iniciar a próxima temporada.");
+    }
+  }
+
   function openLineup() {
     if(isUnemployed(managerMarket)) { setPage("hub"); return; }
     if (!scheduledFixture) {
-      setSyncLabel("Temporada encerrada — não há partidas pendentes nesta carreira.");
+      const season = competitionSeason;
+      const complete = !!season && !nextCareerFixture(season) && season.fixtures.length > 0 && season.fixtures.every((f) => f.status === "played" || f.status === "cancelled");
+      if (complete) { void handleStartNextSeason(); return; }
+      setSyncLabel("Temporada encerrada - não há partidas pendentes nesta carreira.");
       return;
     }
     if (starters.length!==11 || starters.some(id=>!squad.some(p=>p.id===id && playerEligible(p,scheduledFixture.scheduledDate) && !bannedForFixture(competitionSeason,scheduledFixture,p.sourceId)))) { setMatchRulesError("Escalação incompleta ou com atleta inelegível (inscrição, lesão, suspensão ou aposentadoria)."); return; }
@@ -1426,12 +1532,14 @@ export function GameBoard({ userId, email, onSignOut, initialPage = "menu" }: { 
     setSubstitutionOut(null);
     setDetailOpen(false);
     setHalftimeWaiting(false);
+    setPendingPenalty(null);
     setMatchSpeed(defaultMatchSpeed);
     setMatchRunning(true);
     setPage("matchOverview");
   }
 
   async function resumeMatch() {
+    if (pendingPenalty) return;
     // Always consult the canonical Markdown before resuming. An existing match keeps its
     // serialized rules/weather snapshot so a mid-match deploy cannot reroll its conditions.
     const canonicalRules = await readMatchRules();
@@ -1450,6 +1558,7 @@ export function GameBoard({ userId, email, onSignOut, initialPage = "menu" }: { 
       setMatchRunning(false);
       return;
     }
+    if (pendingPenalty) return;
     void resumeMatch();
   }
 
@@ -1634,6 +1743,7 @@ export function GameBoard({ userId, email, onSignOut, initialPage = "menu" }: { 
             isHome={userIsHome}
             hasNextMatch={!!scheduledFixture}
             roundLabel={competitionRoundLabel}
+            ctaLabel={!scheduledFixture && competitionSeason && competitionSeason.fixtures.length > 0 && competitionSeason.fixtures.every((f) => f.status === "played" || f.status === "cancelled") ? "Próxima temporada" : "Escalar Time"}
             squad={squad}
             starters={starters}
             selectedPlayer={selectedPlayerData}
@@ -1766,7 +1876,7 @@ export function GameBoard({ userId, email, onSignOut, initialPage = "menu" }: { 
   if (page === "matchOverview")
     return (
       <>
-        <div inert={detailOpen}>
+        <div inert={detailOpen || !!pendingPenalty}>
         <MatchOverviewScreen
           weather={matchPreparation?.weather}
           motivationHome={userIsHome ? matchPreparation?.motivationHome : matchPreparation?.motivationAway}
@@ -1791,6 +1901,7 @@ export function GameBoard({ userId, email, onSignOut, initialPage = "menu" }: { 
           running={matchRunning}
           speed={matchSpeed}
           halftimeWaiting={halftimeWaiting}
+          penaltyWaiting={!!pendingPenalty}
           onToggleRunning={toggleMatchRunning}
           onSpeedChange={setMatchSpeed}
           onOpenDetail={openMatchTactics}
@@ -1845,6 +1956,16 @@ export function GameBoard({ userId, email, onSignOut, initialPage = "menu" }: { 
               setManualPositions(result.positions);
               void persistCareerExtras(playerCareers, result.positions, result.starters);
             }}
+          />
+        )}
+        {pendingPenalty && (
+          <PenaltyKickModal
+            club={club}
+            clubColors={database.clubs.find((item) => item.name === club)}
+            opponent={opponent}
+            minute={pendingPenalty.minute}
+            players={activeFieldStarters}
+            onConfirm={confirmPenaltyTaker}
           />
         )}
       </>

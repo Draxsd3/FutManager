@@ -10,7 +10,7 @@ import type { ClubColorIdentity } from "@/lib/kits/goalkeeper";
 import { TRAINING_DAYS, trainingDrillLabel, trainingWeekSessions, type TrainingSessionRecord } from "@/lib/game/training";
 import styles from "./hub-screen.module.css";
 
-export function HubScreen({ kit = 1, club, clubColors, coach, budget, opponent, round, competition, squad, starters, selectedPlayer, playerCareers = {}, confidence = null, trainingSessions = [], trainingWeek = round, season = 2026, isHome = true, hasNextMatch = true, roundLabel, loanReminder = 0, onLoans, onSelectPlayer, onOpenPlayer, onEscalar, onQuickAction, clubTransfermarktId, opponentTransfermarktId }: {
+export function HubScreen({ kit = 1, club, clubColors, coach, budget, opponent, round, competition, squad, starters, selectedPlayer, playerCareers = {}, confidence = null, trainingSessions = [], trainingWeek = round, season = 2026, isHome = true, hasNextMatch = true, roundLabel, ctaLabel = "Escalar Time", loanReminder = 0, onLoans, onSelectPlayer, onOpenPlayer, onEscalar, onQuickAction, clubTransfermarktId, opponentTransfermarktId }: {
   kit?: 1 | 2 | 3;
   clubColors?: ClubColorIdentity;
   loanReminder?: number;
@@ -18,7 +18,7 @@ export function HubScreen({ kit = 1, club, clubColors, coach, budget, opponent, 
   club: string; coach: string; budget: number; opponent: string; round: number; competition: string;
   squad: Player[]; starters: number[]; selectedPlayer: Player | null; playerCareers?: Record<number, PlayerCareerRecord>; trainingSessions?: TrainingSessionRecord[];
   confidence?: ClubConfidence | null;
-  trainingWeek?: number; season?: number; isHome?: boolean; hasNextMatch?: boolean; roundLabel?: string;
+  trainingWeek?: number; season?: number; isHome?: boolean; hasNextMatch?: boolean; roundLabel?: string; ctaLabel?: string;
   clubTransfermarktId?: string | null;
   opponentTransfermarktId?: string | null;
   onSelectPlayer: (id: number) => void; onOpenPlayer: (id: number) => void; onEscalar: () => void;
@@ -31,7 +31,7 @@ export function HubScreen({ kit = 1, club, clubColors, coach, budget, opponent, 
   const selectedSeason = selectedRecord?.seasons.find((item) => item.season === season && item.club === club);
 
   return <div className={styles.workspace}>
-    <ClubSidebar confidence={confidence} club={club} coach={coach} budget={budget} opponent={opponent} competition={competition} roundLabel={roundLabel ?? `${round}ª rodada`} isHome={isHome} hasNextMatch={hasNextMatch} squadSize={squad.length} ctaLabel="Escalar Time" onCta={onEscalar} onQuickAction={onQuickAction} clubTransfermarktId={clubTransfermarktId} opponentTransfermarktId={opponentTransfermarktId} />
+    <ClubSidebar confidence={confidence} club={club} coach={coach} budget={budget} opponent={opponent} competition={competition} roundLabel={roundLabel ?? `${round}ª rodada`} isHome={isHome} hasNextMatch={hasNextMatch} squadSize={squad.length} ctaLabel={ctaLabel} onCta={onEscalar} onQuickAction={onQuickAction} clubTransfermarktId={clubTransfermarktId} opponentTransfermarktId={opponentTransfermarktId} />
     <section className={styles.roster} aria-label="Elenco do clube">
       <div className={styles.toolbar}><div className={styles.rosterTitle}><b>Plantel</b><span>{squad.length} atletas · temporada {season}</span></div>{onLoans && <button type="button" className={styles.weekBadge} onClick={onLoans}>Empréstimos</button>}<span className={styles.weekBadge}>SEMANA {trainingWeek}</span></div>
       {pendingOffers.length > 0 && <p role="status" className="px-4 py-2 text-xs font-bold text-[#22653d]">Propostas recebidas para {pendingOffers.length} atleta(s). Abra a ficha do jogador e selecione Mercado → Propostas.</p>}
